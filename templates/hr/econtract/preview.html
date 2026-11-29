@@ -1,0 +1,56 @@
+{% extends 'base_app.html' %}
+{% block title %}Shartnoma ko‘rinishi — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/_hr_mode_tabs.html' %}
+
+<h2 class="ec-heading">Elektron mehnat shartnomasini tuzish</h2>
+<p class="ec-subheading">{{ form_title }}</p>
+
+<div class="ec-layout">
+  {% include 'hr/econtract/_stepper.html' %}
+
+  <section class="panel-card ec-card">
+    <div class="ec-card-head">
+      <a class="ec-back" href="{% url 'hr_econtract_step' workplace.id last_step %}" title="Ortga">←</a>
+      <h3>Shartnoma yakuniy ko‘rinishi</h3>
+      <span class="ec-badge">Shartnoma: {{ d.number }}</span>
+    </div>
+
+    <div class="flash error">Mazkur shartnoma tasdiqlanmagan qisqartma. Iltimos, xodimga imzolash uchun yuborishdan avval shartnomani diqqat bilan tekshiring.</div>
+
+    {% if errors %}
+      <ul class="form-errors">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    {% include 'hr/_doc_blocks.html' %}
+
+    <form method="post" class="ec-send">
+      {% csrf_token %}
+      <h5 class="ec-h5">Ishga qabul qilish buyrug‘i (avtomatik shakllanadi)</h5>
+      <div class="ec-grid">
+        <div class="form-group">
+          <label>Buyruq raqami *</label>
+          <input name="order_number" value="{{ order_form.order_number }}">
+        </div>
+        <div class="form-group">
+          <label>Buyruq sanasi *</label>
+          <input name="order_date" value="{{ order_form.order_date }}" placeholder="kk.oo.yyyy">
+          <small class="hint">Buyruq sanasi shartnoma tuzilgan sanadan oldin bo‘lishi mumkin emas.</small>
+        </div>
+      </div>
+      <div class="ec-actions">
+        <span class="ec-actions-left">
+          <a class="btn btn-outline" href="{% url 'hr_econtract_pdf' workplace.id %}">PDF sifatida saqlash</a>
+          <button class="btn btn-outline" type="button" onclick="window.print()">Chop etish</button>
+        </span>
+        <span class="ec-actions-right">
+          <button class="btn btn-outline" type="submit" name="action" value="draft">Qoralama sifatida saqlash</button>
+          <button class="btn btn-primary" type="submit" name="action" value="send">Xodimga imzolash uchun yuborish</button>
+        </span>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

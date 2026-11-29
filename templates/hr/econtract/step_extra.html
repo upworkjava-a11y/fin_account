@@ -1,0 +1,6 @@
+<div class="ec-clauses">
+  {% for item in extra_fixed_e1 %}
+  <p class="ec-clause"><strong>{{ forloop.counter|add:12 }}</strong> {{ item }}</p>
+  {% endfor %}
+</div>
+{% include 'hr/econtract/_extra_items.html' %}

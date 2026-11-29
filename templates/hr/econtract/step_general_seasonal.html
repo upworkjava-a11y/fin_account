@@ -1,0 +1,38 @@
+<div class="ec-grid">
+  <div class="form-group ec-span-2">
+    <label>2. Xodim qabul qilinayotgan bo‘lim</label>
+    <input name="department" value="{{ d.department }}" readonly>
+    <label class="hr-check"><input type="checkbox" name="add_word" {% if d.add_word %}checked{% endif %}><span>“Bo‘lim” so‘zini qo‘shish</span></label>
+  </div>
+  <div class="form-group">
+    <label>3. Lavozim</label>
+    <input name="position" value="{{ d.position }}" readonly>
+  </div>
+  <div class="form-group">
+    <label>Stavka</label>
+    <input name="stavka" value="{{ d.stavka }}" readonly>
+  </div>
+  <div class="form-group ec-span-2">
+    <label>4. Shartnoma *</label>
+    <select name="basis">
+      <option value="{{ basis_main }}" {% if d.basis == basis_main %}selected{% endif %}>• {{ basis_main }}</option>
+      <option value="{{ basis_external }}" {% if d.basis == basis_external %}selected{% endif %}>• {{ basis_external }}</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label>5. Mehnat vazifasi *</label>
+    <input name="labor_function" value="{{ d.labor_function }}" placeholder="Masalan: hamshira">
+  </div>
+  <div class="form-group">
+    <label>6. Ishning mavsumiy xususiyatining sharti *</label>
+    <input name="seasonal_condition" value="{{ d.seasonal_condition }}" placeholder="Masalan: mijoz ko‘payganda, kuz oylarida">
+  </div>
+  <div class="form-group">
+    <label>7. Shartnoma muddati (gacha) *</label>
+    <input name="end_date" value="{{ d.end_date }}" placeholder="kk.oo.yyyy">
+  </div>
+  <div class="form-group">
+    <label>8. Ish boshlanishi (dan) *</label>
+    <input name="start_date" value="{{ d.start_date }}" placeholder="kk.oo.yyyy">
+  </div>
+</div>

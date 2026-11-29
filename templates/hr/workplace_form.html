@@ -7,7 +7,7 @@
 <p><a class="hr-back" href="{% url 'hr_employees' %}{% if form.department_id %}?dept={{ form.department_id }}{% endif %}">← {{ t.hr_back }}</a></p>
 
 <div class="panel-card hr-form-card">
-  <h2>{{ t.hr_workplace_create }}</h2>
+  <h2>{% if workplace %}Ish joyini tahrirlash{% else %}{{ t.hr_workplace_create }}{% endif %}</h2>
   {% if errors %}
     <ul class="form-errors">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
   {% endif %}
@@ -60,10 +60,12 @@
         <span>{{ t.hr_staff_table }}</span>
       </label>
     </div>
+    {% if not workplace %}
     <div class="form-group">
       <label>{{ t.hr_seat_count }}</label>
       <input type="number" name="count" min="1" value="{{ form.count }}" required>
     </div>
+    {% endif %}
     <div class="hr-form-actions">
       <a class="btn btn-outline" href="{% url 'hr_employees' %}">{{ t.cancel }}</a>
       <button class="btn btn-primary" type="submit">{{ t.save }}</button>

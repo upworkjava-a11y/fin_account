@@ -1,0 +1,224 @@
+{% extends 'base_app.html' %}
+{% block title %}Elektron mehnat shartnomasi — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/_hr_mode_tabs.html' %}
+<template id="hrFieldErrTpl"><small class="hr-field-error">Maydon bo‘sh qolishi mumkin emas</small></template>
+
+<h2 class="ec-heading">Elektron mehnat shartnomasini tuzish</h2>
+<div class="ec-banner">
+  <strong>{{ form_title }}</strong>
+  {% if step_key == 'parties' %}
+    <span>Ushbu qadamda tashkilot rahbarining ma’lumotlari “Tashkilot ma’lumotlari” menyusidagi ma’lumotlar asosida ko‘rsatiladi. Nomzod ma’lumotlari kiritilgan pasport ma’lumotlari asosida aks ettirilgan.</span>
+  {% elif step_key == 'general' or step_key == 'general_seasonal' %}
+    <span>Ushbu qadamda nomzodning bo‘limi, lavozimi hamda stavkasi bo‘yicha ma’lumotlar, tanlangan ish joyi ma’lumotlari asosida shakllantiriladi.</span>
+  {% endif %}
+</div>
+<p class="hr-meta">
+  <span>{{ t.hr_dept }}: <strong>{{ workplace.department.name_uz }}</strong></span>
+  <span>{{ t.hr_position }}: <strong>{{ workplace.title_uz }}</strong></span>
+  <span>{{ t.hr_candidate }}: <strong>{{ candidate }}</strong></span>
+</p>
+
+<div class="ec-layout">
+  {% include 'hr/econtract/_stepper.html' %}
+
+  <section class="panel-card ec-card">
+    <div class="ec-card-head">
+      {% if prev_step %}
+        <a class="ec-back" href="{% url 'hr_econtract_step' workplace.id prev_step %}" title="Ortga">←</a>
+      {% else %}
+        <a class="ec-back" href="{% url 'hr_hire_eform' workplace.id %}" title="Ortga">←</a>
+      {% endif %}
+      <h3>{{ step }}-qadam. {{ step_title }}</h3>
+      <span class="ec-badge">Shartnoma: {{ d.number }}</span>
+    </div>
+
+    {% if errors %}
+      <ul class="form-errors">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    <form method="post" id="ecForm" novalidate>
+      {% csrf_token %}
+      {% if step > 1 %}
+      <div class="ec-numline">
+        <input name="number_hdr" value="{{ d.number }}" maxlength="30" aria-label="Shartnoma raqami">
+        <span>-сон меҳнат шартномаси</span>
+      </div>
+      {% endif %}
+      {% include "hr/econtract/step_"|add:step_key|add:".html" %}
+
+      <div class="ec-actions">
+        <button class="ec-link-danger" type="submit" name="action" value="reset" formnovalidate
+                onclick="return confirm('Ushbu sahifadagi ma’lumotlar tozalansinmi?');">Sahifani tozalash</button>
+        <span class="ec-actions-right">
+          {% if prev_step %}
+            <a class="btn btn-outline" href="{% url 'hr_econtract_step' workplace.id prev_step %}">← Ortga</a>
+          {% endif %}
+          <button class="btn btn-outline" type="submit" name="action" value="draft" formnovalidate>Qoralama saqlash</button>
+          <button class="btn btn-primary" type="submit" name="action" value="next">
+            {% if step == total_steps %}Shartnomani ko‘rish →{% else %}Davom etish →{% endif %}
+          </button>
+        </span>
+      </div>
+    </form>
+  </section>
+</div>
+
+<script>
+(function () {
+  const form = document.getElementById('ecForm');
+  if (!form) return;
+
+  /* region -> district dependent dropdown */
+  const regionSel = form.querySelector('select[name="region"]');
+  const districtSel = document.getElementById('ecDistrict');
+  const districtData = document.getElementById('ecDistrictsData');
+  if (regionSel && districtSel && districtData) {
+    const all = JSON.parse(districtData.textContent);
+    const fill = (keep) => {
+      const list = all[regionSel.value] || [];
+      districtSel.innerHTML = '<option value="">—</option>';
+      list.forEach((name) => {
+        const o = document.createElement('option');
+        o.value = name; o.textContent = name;
+        if (name === keep) o.selected = true;
+        districtSel.appendChild(o);
+      });
+    };
+    fill(districtSel.dataset.current);
+    regionSel.addEventListener('change', () => fill(''));
+  }
+
+  /* generic "+ add row" / "× remove row" handling */
+  document.querySelectorAll('[data-add]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tpl = document.getElementById(btn.dataset.add);
+      const target = document.getElementById(btn.dataset.target);
+      if (!tpl || !target) return;
+      const node = tpl.content.firstElementChild.cloneNode(true);
+      target.appendChild(node);
+      const first = node.querySelector('input,select,textarea');
+      if (first) first.focus();
+      form.dispatchEvent(new Event('rows-changed'));
+    });
+  });
+  /* the allowances block starts with one empty row, as in the mockup */
+  const alRows = document.getElementById('alRows');
+  const alTpl = document.getElementById('alTpl');
+  if (alRows && alTpl && !alRows.children.length) {
+    alRows.appendChild(alTpl.content.firstElementChild.cloneNode(true));
+  }
+  form.addEventListener('click', (e) => {
+    const del = e.target.closest('.ec-del');
+    if (!del) return;
+    const row = del.closest('.ec-row');
+    if (row) row.remove();
+    form.dispatchEvent(new Event('rows-changed'));
+  });
+
+  /* show/hide blocks by a radio or checkbox: data-toggle="name" data-when="value" */
+  function syncToggles() {
+    form.querySelectorAll('[data-show-if]').forEach((el) => {
+      const [name, values] = el.dataset.showIf.split('=');
+      const allowed = values.split('|');
+      const radio = form.querySelector('input[name="' + name + '"]:checked');
+      const select = form.querySelector('select[name="' + name + '"]');
+      const checkbox = form.querySelector('input[type="checkbox"][name="' + name + '"]');
+      let current = '';
+      if (radio) current = radio.value;
+      else if (select) current = select.value;
+      else if (checkbox) current = checkbox.checked ? 'on' : 'off';
+      const visible = allowed.includes(current);
+      el.hidden = !visible;
+      el.querySelectorAll('input,select,textarea').forEach((i) => { i.disabled = !visible; });
+    });
+    form.querySelectorAll('[data-enable-if]').forEach((el) => {
+      const [name, values] = el.dataset.enableIf.split('=');
+      const allowed = values.split('|');
+      const radio = form.querySelector('input[name="' + name + '"]:checked');
+      const checkbox = form.querySelector('input[type="checkbox"][name="' + name + '"]');
+      let current = '';
+      if (radio) current = radio.value;
+      else if (checkbox) current = checkbox.checked ? 'on' : 'off';
+      el.disabled = !allowed.includes(current);
+    });
+    form.querySelectorAll('.ec-check-item').forEach((item) => {
+      const cb = item.querySelector('input[type="checkbox"]');
+      const detail = item.querySelector('.ec-check-detail');
+      if (cb && detail) {
+        detail.hidden = !cb.checked;
+        detail.querySelectorAll('input').forEach((i) => { i.disabled = !cb.checked; });
+      }
+    });
+    form.querySelectorAll('.ec-row select[name="al_kind"]').forEach((sel) => {
+      const custom = sel.closest('.ec-row').querySelector('[name="al_custom"]');
+      if (custom) custom.hidden = sel.value !== sel.dataset.other;
+    });
+    form.querySelectorAll('select[data-other-text]').forEach((sel) => {
+      const target = document.getElementById(sel.dataset.otherText);
+      if (target) target.hidden = sel.value !== sel.dataset.otherValue;
+    });
+  }
+  form.addEventListener('change', syncToggles);
+  form.addEventListener('rows-changed', syncToggles);
+  syncToggles();
+
+  /* schedule: recompute weekly totals unless the user typed their own */
+  const daysBox = document.getElementById('dayRows');
+  function hm(v) { const p = (v || '').split(':'); return p.length === 2 ? (+p[0]) * 60 + (+p[1]) : null; }
+  function recalcWeek() {
+    if (!daysBox) return;
+    const wd = form.querySelector('[name="week_days"]');
+    const wh = form.querySelector('[name="week_hours"]');
+    if (!wd || !wh || wd.dataset.touched || wh.dataset.touched) return;
+    let total = 0;
+    const rows = daysBox.querySelectorAll('.ec-row');
+    rows.forEach((r) => {
+      const v = (n) => r.querySelector('[name="' + n + '"]').value;
+      const a = hm(v('day_from')), b = hm(v('day_to'));
+      if (a === null || b === null || b <= a) return;
+      let mins = b - a;
+      const la = hm(v('lunch_from')), lb = hm(v('lunch_to'));
+      if (la !== null && lb !== null && lb > la) mins -= (lb - la);
+      total += mins;
+      const out = r.querySelector('.ec-day-hours');
+      if (out) out.textContent = (mins / 60).toFixed(1).replace(/\.0$/, '') + ' soat';
+    });
+    wd.value = rows.length;
+    wh.value = (total / 60).toFixed(1).replace(/\.0$/, '');
+  }
+  ['week_days', 'week_hours'].forEach((n) => {
+    const el = form.querySelector('[name="' + n + '"]');
+    if (el) el.addEventListener('input', () => { el.dataset.touched = '1'; });
+  });
+  if (daysBox) {
+    daysBox.querySelectorAll('[name="day"]').forEach((s) => { s.dataset.set = '1'; });
+    form.addEventListener('change', recalcWeek);
+    form.addEventListener('rows-changed', () => {
+      const names = JSON.parse(daysBox.dataset.days);
+      daysBox.querySelectorAll('.ec-row').forEach((r, i) => {
+        const sel = r.querySelector('[name="day"]');
+        if (sel && !sel.dataset.set) { sel.value = names[i % names.length]; sel.dataset.set = '1'; }
+      });
+      recalcWeek();
+    });
+  }
+  /* required-field errors: show the message under the empty field as well as in the list */
+  document.querySelectorAll('.form-errors li').forEach((li) => {
+    const text = li.textContent.trim();
+    const cut = text.indexOf(': ');
+    if (cut < 0) return;
+    const name = text.slice(0, cut).trim();
+    const label = Array.from(form.querySelectorAll('label')).find(
+      (l) => l.textContent.replace(/\s*\*\s*$/, '').trim() === name
+    );
+    if (!label || label.parentElement.querySelector('.hr-field-error')) return;
+    const tpl = document.getElementById('hrFieldErrTpl');
+    if (!tpl) return;
+    (label.closest('.form-group') || label.parentElement).appendChild(tpl.content.firstElementChild.cloneNode(true));
+  });
+})();
+</script>
+{% endblock %}

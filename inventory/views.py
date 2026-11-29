@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from django.views.decorators.http import require_safe
 
 DEMO_ITEMS = [
     {
@@ -39,14 +40,17 @@ DEMO_MOVEMENTS = [
 ]
 
 
+@require_safe
 def tmz_registry(request):
     return render(request, 'inventory/registry.html', {'items': DEMO_ITEMS})
 
 
+@require_safe
 def tmz_movements(request):
     return render(request, 'inventory/movements.html', {'rows': DEMO_MOVEMENTS})
 
 
+@require_safe
 def tmz_warehouses(request):
     warehouses = [
         {'name': 'Asosiy ombor', 'items': 42},
@@ -56,5 +60,6 @@ def tmz_warehouses(request):
     return render(request, 'inventory/warehouses.html', {'warehouses': warehouses})
 
 
+@require_safe
 def tmz_inventory(request):
     return render(request, 'inventory/inventory_check.html', {'items': DEMO_ITEMS})

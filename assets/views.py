@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from django.views.decorators.http import require_safe
 
 GROUPS = [
     ('building', '🏢 Bino va inshootlar'),
@@ -55,6 +56,7 @@ DEMO_ASSETS = [
 ]
 
 
+@require_safe
 def asset_registry(request):
     group = request.GET.get('group', '')
     assets = DEMO_ASSETS
@@ -67,9 +69,11 @@ def asset_registry(request):
     )
 
 
+@require_safe
 def asset_depreciation(request):
     return render(request, 'assets/depreciation.html', {'assets': DEMO_ASSETS})
 
 
+@require_safe
 def asset_inventory(request):
     return render(request, 'assets/inventory.html', {'assets': DEMO_ASSETS})

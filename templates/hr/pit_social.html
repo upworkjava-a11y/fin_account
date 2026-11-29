@@ -1,8 +1,9 @@
-{% extends 'base_app.html' %}
+﻿{% extends 'base_app.html' %}
 {% block title %}{{ t.hr_pit }} — {{ t.brand }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t.hr_pit }}</h1>
 <p class="page-sub">JShDS · Ijtimoiy soliq · INPS uchun bazaviy ma’lumotlar</p>
+{% include 'hr/_hr_mode_tabs.html' %}
 <div class="panel-card" style="padding:0;overflow:auto">
   <table class="data-table">
     <thead><tr><th>Xodim</th><th>JShShIR</th><th>Oylik baza</th><th>JShDS</th><th>Ijtimoiy soliq</th><th>Holati</th></tr></thead>

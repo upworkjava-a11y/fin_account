@@ -1,0 +1,31 @@
+<h4 class="ec-h">{{ heading }}</h4>
+<h5 class="ec-h5">Huquqlar</h5>
+<ol class="ec-fixed-list">
+  {% for item in rights %}<li>{{ item }}</li>{% endfor %}
+</ol>
+<div class="ec-rows" id="{{ prefix }}RightsRows">
+  {% for item in rights_extra %}
+  <div class="ec-row"><span class="ec-num">{{ rights|length|add:forloop.counter }}.</span>
+    <input name="rights_extra" value="{{ item }}"><button type="button" class="ec-del" title="O‘chirish">×</button></div>
+  {% endfor %}
+</div>
+<template id="{{ prefix }}RightsTpl">
+  <div class="ec-row"><span class="ec-num">+</span><input name="rights_extra" placeholder="Yangi band matni"><button type="button" class="ec-del" title="O‘chirish">×</button></div>
+</template>
+<button type="button" class="btn btn-outline btn-sm" data-add="{{ prefix }}RightsTpl" data-target="{{ prefix }}RightsRows">+ Punkt qo‘shish</button>
+
+<h5 class="ec-h5">Majburiyatlar</h5>
+<ol class="ec-fixed-list">
+  {% for item in duties %}<li>{{ item }}</li>{% endfor %}
+</ol>
+<div class="ec-rows" id="{{ prefix }}DutiesRows">
+  {% for item in duties_extra %}
+  <div class="ec-row"><span class="ec-num">{{ duties|length|add:forloop.counter }}.</span>
+    <input name="duties_extra" value="{{ item }}"><button type="button" class="ec-del" title="O‘chirish">×</button></div>
+  {% endfor %}
+</div>
+<template id="{{ prefix }}DutiesTpl">
+  <div class="ec-row"><span class="ec-num">+</span><input name="duties_extra" placeholder="Yangi band matni"><button type="button" class="ec-del" title="O‘chirish">×</button></div>
+</template>
+<button type="button" class="btn btn-outline btn-sm" data-add="{{ prefix }}DutiesTpl" data-target="{{ prefix }}DutiesRows">+ Punkt qo‘shish</button>
+<p class="hint">Mavjud bandlarni o‘zgartirib bo‘lmaydi, lekin yangi band qo‘shish mumkin.</p>

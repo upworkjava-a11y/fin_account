@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.urls import reverse
 
-from .i18n_labels import get_labels
+from .i18n_labels import get_labels, resolve_lang
 
 
 def _item(item_id, label, url_name, prefixes, icon, children=None, exact=False):
@@ -24,16 +24,7 @@ def _item(item_id, label, url_name, prefixes, icon, children=None, exact=False):
 
 
 def site_context(request):
-    lang = (
-        request.COOKIES.get(settings.LANGUAGE_COOKIE_NAME)
-        or request.session.get('django_language')
-        or getattr(request, 'LANGUAGE_CODE', None)
-        or settings.LANGUAGE_CODE
-        or 'uz'
-    )
-    lang = lang[:2].lower()
-    if lang not in {'uz', 'ru', 'en'}:
-        lang = 'uz'
+    lang = resolve_lang(request)
     t = get_labels(lang)
 
     is_guest = bool(request.session.get(settings.SESSION_GUEST_KEY))
@@ -113,12 +104,8 @@ def site_context(request):
             ],
         ),
         _item(
+            # HR has its own in-page tab bar (hr/_hr_mode_tabs.html), so no sidebar sub-links.
             'hr', t['mod_hr'], 'hr_employees', ['/app/hr/'], '👥',
-            [
-                (t['hr_cards'], 'hr_employees'),
-                (t['hr_payroll_tab'], 'hr_payroll'),
-                (t['hr_orders'], 'hr_orders'),
-            ],
         ),
     ]
 

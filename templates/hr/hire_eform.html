@@ -1,31 +1,45 @@
 {% extends 'base_app.html' %}
-{% block title %}{{ t.hr_eform_title }} — {{ t.brand }}{% endblock %}
+{% block title %}Elektron mehnat shartnomalari — {{ t.brand }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t.mod_hr }}</h1>
 <p class="page-sub">{{ t.hr_module_sub }}</p>
 {% include 'hr/_hr_mode_tabs.html' %}
 <p><a class="hr-back" href="{% url 'hr_hire' workplace.id %}">← {{ t.hr_back }}</a></p>
 
-<div class="panel-card hr-form-card">
-  <h2>{{ t.hr_eform_title }}</h2>
-  <div class="hr-info-box">{{ t.hr_eform_help }}</div>
+<div class="panel-card hr-form-card hr-wide">
+  <h2>Elektron mehnat shartnomalari</h2>
   <p class="hr-meta">
     <span>{{ t.hr_dept }}: <strong>{{ workplace.department.name_uz }}</strong></span>
     <span>{{ t.hr_position }}: <strong>{{ workplace.title_uz }}</strong></span>
     <span>{{ t.hr_candidate }}: <strong>{{ candidate }}</strong></span>
   </p>
-  <h3 class="hr-section-title">{{ t.hr_eform_pick }}</h3>
-  <div class="hr-eform-list">
-    {% for num, title in forms %}
-    <form method="post" class="hr-eform-row">
-      {% csrf_token %}
-      <input type="hidden" name="form_type" value="{{ num }}">
-      <span class="hr-eform-num">{{ num }}</span>
-      <span class="hr-eform-title">📄 {{ title }}</span>
-      <button class="btn btn-outline btn-sm" type="submit">{{ t.hr_choose }}</button>
-    </form>
-    {% endfor %}
-  </div>
-  <p class="hint">{{ t.hr_eform_one }}</p>
+  <h3 class="hr-section-title">Shartnoma turini tanlang</h3>
+  <form method="post">
+    {% csrf_token %}
+    <div class="ec-types">
+      {% for num, title, desc in types %}
+      <label class="ec-type">
+        <input type="radio" name="form_type" value="{{ num }}" {% if num == selected %}checked{% endif %}>
+        <span class="ec-type-body">
+          <strong>{{ title }}</strong>
+          <small>{{ desc }}</small>
+        </span>
+      </label>
+      {% endfor %}
+      <div class="ec-type is-disabled" aria-disabled="true">
+        <input type="radio" disabled>
+        <span class="ec-type-body">
+          <strong>Uy ishchisi bilan tuziladigan mehnat shartnomasi</strong>
+          <small>Jismoniy shaxsning tadbirkorlik faoliyati bilan bog‘liq bo‘lmagan shaxsiy va uy-ro‘zg‘or ehtiyojlari uchun ishlovchi bog‘bon, enaga, qorovul, haydovchi va boshqa uy ishchilari bilan tuziladi.</small>
+        </span>
+        <span class="ec-soon">Yangilanish jarayonida</span>
+      </div>
+    </div>
+    <div class="hr-info-box">Barcha shartnomalar yagona konstruktor asosida shakllantiriladi. Tanlangan turga tegishli maxsus bandlar avtomatik qo‘shiladi.</div>
+    <div class="hr-form-actions">
+      <a class="btn btn-outline" href="{% url 'hr_hire' workplace.id %}">{{ t.cancel }}</a>
+      <button class="btn btn-primary" type="submit">Davom etish →</button>
+    </div>
+  </form>
 </div>
 {% endblock %}

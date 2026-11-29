@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from django.views.decorators.http import require_safe
 
 ORG_DATA = {
     'stir': '305556789',
@@ -31,18 +32,22 @@ DOCUMENTS = [
 ]
 
 
+@require_safe
 def org_main(request):
     return render(request, 'organization/main.html', {'org': ORG_DATA})
 
 
+@require_safe
 def org_documents(request):
     return render(request, 'organization/documents.html', {'documents': DOCUMENTS})
 
 
+@require_safe
 def org_banks(request):
     return render(request, 'organization/banks.html', {'accounts': BANK_ACCOUNTS})
 
 
+@require_safe
 def org_telegram(request):
     phones = ['+998 90 111 22 33', '+998 93 444 55 66']
     return render(request, 'organization/telegram.html', {'phones': phones})

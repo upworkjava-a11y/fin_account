@@ -1,0 +1,9 @@
+<div class="ec-rows" id="extraRows">
+  {% for item in d.extra_items %}
+  <div class="ec-row"><span class="ec-num">+</span><input name="extra_items" value="{{ item }}"><button type="button" class="ec-del" title="O‘chirish">×</button></div>
+  {% endfor %}
+</div>
+<template id="extraTpl">
+  <div class="ec-row"><span class="ec-num">+</span><input name="extra_items" placeholder="Yangi band matni"><button type="button" class="ec-del" title="O‘chirish">×</button></div>
+</template>
+<button type="button" class="btn btn-outline btn-sm" data-add="extraTpl" data-target="extraRows">+ Punkt qo‘shish</button>

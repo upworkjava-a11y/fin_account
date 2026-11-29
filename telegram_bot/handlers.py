@@ -581,12 +581,18 @@ async def on_do(cb: CallbackQuery, state: FSMContext):
         await begin_flow(cb.message, state, "empedit", {"emp_id": int(parts[2]), "field": parts[3]}, user_id=cb.from_user.id)
         return
     if action == "fireask":
+        if user.get("mode") == "guest":
+            await cb.message.answer(t["guest_block"])
+            return
         await cb.message.answer(
             t["fired_ask"],
             reply_markup=kb([[(t["yes"], f"do:fireok:{parts[2]}"), (t["no"], "nav:hr:emp")]]),
         )
         return
     if action == "fireok":
+        if user.get("mode") == "guest":
+            await cb.message.answer(t["guest_block"])
+            return
         emp = db.q("SELECT * FROM employees WHERE id=? AND telegram_id=?", (int(parts[2]), cb.from_user.id), one=True)
         if emp and emp["status"] == "Aktiv":
             db.q("UPDATE employees SET status=? WHERE id=?", ("Bo‘shagan", emp["id"]))

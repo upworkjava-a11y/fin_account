@@ -1,0 +1,22 @@
+<div class="doc-paper">
+  {% for b in blocks %}
+    {% if b.t == 'title' %}<h3 class="doc-title">{{ b.x }}</h3>
+    {% elif b.t == 'meta' %}<div class="doc-meta"><span>{{ b.l }}</span><span>{{ b.r }}</span></div>
+    {% elif b.t == 'h' %}<h4 class="doc-h">{{ b.x }}</h4>
+    {% elif b.t == 'p' %}<p>{{ b.x }}</p>
+    {% elif b.t == 'li' %}<p class="doc-li">{{ b.x }}</p>
+    {% elif b.t == 'sign' %}<p class="doc-sign"><strong>{{ b.x }}</strong></p>
+    {% elif b.t == 'req' %}
+      <div class="doc-req">
+        <div>
+          <h5>Ходим маълумотлари</h5>
+          {% for k, v in b.ee %}<p><strong>{{ k }}</strong> {{ v }}</p>{% endfor %}
+        </div>
+        <div>
+          <h5>Иш берувчининг маълумотлари</h5>
+          {% for k, v in b.er %}<p><strong>{{ k }}</strong> {{ v }}</p>{% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  {% endfor %}
+</div>

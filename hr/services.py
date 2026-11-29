@@ -6,10 +6,16 @@ import re
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
-CYRILLIC_RE = re.compile(r'^[А-Яа-яЁёІіЇїЄєҒғҚқҢңӨөҮүҰұҺһ0-9\s\.,\-\(\)«»\"\'/:;]+$')
+CYRILLIC_RE = re.compile(r'^[А-Яа-яЁёІіЇїЄєҒғҚқҢңӨөҮүҰұҺһ0-9\s\.,\-\(\)«»\"\'/:;№]+$')
 PINFL_RE = re.compile(r'^\d{14}$')
 PASSPORT_SERIES_RE = re.compile(r'^[A-Za-z]{2}$')
 PASSPORT_NUMBER_RE = re.compile(r'^\d{7}$')
+
+
+def as_pk(value):
+    """Return a plain numeric id as int, or None. Keeps bad query/POST values away from ``pk=`` lookups."""
+    text = str(value or '').strip()
+    return int(text) if text.isdigit() else None
 
 
 def is_cyrillic_name(value: str) -> bool:
@@ -63,6 +69,38 @@ def parse_money(value: str) -> Decimal | None:
     if amount < 0:
         return None
     return amount
+
+
+FOREIGN_DOC_RE = re.compile(r'^[A-Za-z0-9]{1,20}$')
+
+
+def validate_foreign_personal(data: dict) -> list[str]:
+    """Foreign citizen / stateless person (HR 2 TZ screens)."""
+    errors = []
+    status = (data.get('foreign_status') or '').strip()
+    if status not in ('stateless', 'resident', 'nonresident'):
+        errors.append('Maqomni tanlang (fuqaroligi yo‘q / rezident / norezident).')
+    pinfl = (data.get('pinfl') or '').strip()
+    if not PINFL_RE.match(pinfl):
+        errors.append('JShShIR 14 raqamdan iborat bo‘lishi kerak.')
+    if not parse_date(data.get('birth_date') or ''):
+        errors.append('Tug‘ilgan sana noto‘g‘ri.')
+    series = (data.get('passport_series') or '').strip()
+    number = (data.get('passport_number') or '').strip()
+    if status in ('resident', 'nonresident') and not (series and number):
+        errors.append('Pasport seriyasi va raqamini kiriting.')
+    for label, value in (('Pasport seriyasi', series), ('Pasport raqami', number)):
+        if value and not FOREIGN_DOC_RE.match(value):
+            errors.append(f'{label} faqat lotin harflari va raqamlardan iborat bo‘lishi kerak.')
+    if status in ('resident', 'nonresident') and not (data.get('country') or '').strip():
+        errors.append('Fuqaroligi (davlat)ni kiriting.')
+    if not (data.get('last_name') or '').strip():
+        errors.append('Familiya majburiy.')
+    if not (data.get('first_name') or '').strip():
+        errors.append('Ism majburiy.')
+    if (data.get('gender') or '') not in ('male', 'female'):
+        errors.append('Jinsni tanlang.')
+    return errors
 
 
 def validate_uz_personal(data: dict) -> list[str]:

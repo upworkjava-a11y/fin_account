@@ -4,24 +4,8 @@
 <h1 class="page-title">{{ t.mod_hr }}</h1>
 <p class="page-sub">{{ t.hr_module_sub }}</p>
 {% include 'hr/_hr_mode_tabs.html' %}
-<div class="panel-card" style="padding:0;overflow:auto">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>{{ t.hr_employee }}</th><th>{{ t.hr_salary }}</th><th>Ustama</th><th>Bonus</th>
-        <th>Qo‘shimcha</th><th>Jarima</th><th>Jami</th><th>To‘lanadigan</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for e in employees %}
-        <tr>
-          <td>{{ e.fio }}</td><td>{{ e.salary }}</td><td>0</td><td>0</td>
-          <td>0</td><td>0</td><td>{{ e.salary }}</td><td>{{ e.salary }}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="8">{{ t.hr_empty }}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<div class="panel-card hr-empty-state">
+  <h2>Maosh hisoblash / tabel</h2>
+  <p>Bu bo‘lim texnik topshiriqda ko‘rsatilgan. Maydonlari hali belgilanmagan, shuning uchun hisoblash shu yerda ochiladi.</p>
 </div>
 {% endblock %}

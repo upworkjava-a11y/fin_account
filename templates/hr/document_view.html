@@ -1,0 +1,22 @@
+{% extends 'base_app.html' %}
+{% block title %}{{ doc.title }} — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ doc.title }}</h1>
+<p class="page-sub">{{ emp.full_name }}</p>
+{% include 'hr/_hr_mode_tabs.html' %}
+<p><a class="hr-back" href="{% url 'hr_employee_card' emp.id %}?tab=docs">← Xodim kartochkasi</a></p>
+
+<div class="panel-card">
+  <div class="ec-actions">
+    <span class="ec-actions-left">
+      <a class="btn btn-primary" href="{% url 'hr_document_download' doc.id %}">PDF yuklab olish</a>
+      <button class="btn btn-outline" type="button" onclick="window.print()">Chop etish</button>
+    </span>
+    <span class="ec-actions-right"><span class="badge ok">{{ doc.status|default:"—" }}</span></span>
+  </div>
+  {% include 'hr/_doc_blocks.html' with blocks=doc.blocks %}
+  {% if qr_url %}
+  <p class="hint">QR-kod orqali tasdiqlash havolasi: <a href="{{ qr_url }}">{{ qr_url }}</a> (PDF faylida QR-kod chop etiladi).</p>
+  {% endif %}
+</div>
+{% endblock %}

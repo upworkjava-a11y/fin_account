@@ -1,0 +1,13 @@
+<div class="ec-grid">
+  <div class="form-group">
+    <label>{% if form_type == 3 %}9.{% else %}11.{% endif %} Mehnatga haq to‘lash *</label>
+    <select name="pay_unit">
+      {% for value, label in pay_units %}<option value="{{ value }}" {% if d.pay_unit == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Xodim tarif stavkasi (lavozim maoshi), so‘m *</label>
+    <input name="pay_amount" value="{{ d.pay_amount }}" inputmode="numeric" placeholder="Masalan: 1365000">
+  </div>
+</div>
+{% include 'hr/econtract/_allowances.html' %}

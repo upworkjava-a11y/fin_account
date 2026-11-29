@@ -1,0 +1,41 @@
+<h5 class="ec-h5">Amaldagi qonunchilik va normativ hujjatlarga muvofiq mehnat sharoitlari bilan bog‘liq qo‘shimcha haq, ustama, kompensatsiyalar</h5>
+<div class="ec-day-head ec-al-head"><span>Ustamalar / mukofotlar</span><span>Miqdori (so‘m)</span><span></span></div>
+<div class="ec-rows" id="alRows">
+  {% for row in d.allowances %}
+  <div class="ec-row ec-al">
+    <span class="ec-al-kind">
+      <select name="al_kind" data-other="{{ allowance_other }}">
+        <option value="">— tanlang —</option>
+        {% for group, items in allowance_groups %}
+        <optgroup label="{{ group }}">
+          {% for item in items %}<option value="{{ item }}" {% if row.kind == item %}selected{% endif %}>• {{ item }}</option>{% endfor %}
+        </optgroup>
+        {% endfor %}
+        <option value="{{ allowance_other }}" {% if row.kind == allowance_other %}selected{% endif %}>• {{ allowance_other }}</option>
+      </select>
+      <input name="al_custom" value="{{ row.custom }}" placeholder="Nomini kiriting" {% if row.kind != allowance_other %}hidden{% endif %}>
+    </span>
+    <input name="al_amount" value="{{ row.amount }}" placeholder="Miqdorni kiriting">
+    <button type="button" class="ec-del" title="O‘chirish">×</button>
+  </div>
+  {% endfor %}
+</div>
+<template id="alTpl">
+  <div class="ec-row ec-al">
+    <span class="ec-al-kind">
+      <select name="al_kind" data-other="{{ allowance_other }}">
+        <option value="">— tanlang —</option>
+        {% for group, items in allowance_groups %}
+        <optgroup label="{{ group }}">
+          {% for item in items %}<option value="{{ item }}">• {{ item }}</option>{% endfor %}
+        </optgroup>
+        {% endfor %}
+        <option value="{{ allowance_other }}">• {{ allowance_other }}</option>
+      </select>
+      <input name="al_custom" placeholder="Nomini kiriting" hidden>
+    </span>
+    <input name="al_amount" placeholder="Miqdorni kiriting">
+    <button type="button" class="ec-del" title="O‘chirish">×</button>
+  </div>
+</template>
+<button type="button" class="btn btn-outline btn-sm" data-add="alTpl" data-target="alRows">+ Yana qo‘shish</button>

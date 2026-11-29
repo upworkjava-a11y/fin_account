@@ -1,0 +1,57 @@
+<div class="ec-grid">
+  <div class="form-group ec-span-2">
+    <label>Xodim qabul qilinayotgan bo‘lim</label>
+    <input name="department" value="{{ d.department }}" readonly>
+    <label class="hr-check"><input type="checkbox" name="add_word" {% if d.add_word %}checked{% endif %}><span>“Bo‘lim” so‘zini qo‘shish</span></label>
+  </div>
+  <div class="form-group">
+    <label>Lavozim</label>
+    <input name="position" value="{{ d.position }}" readonly>
+    <small class="hint">Tanlangan ish o‘rnidan avtomatik olindi.</small>
+  </div>
+  <div class="form-group">
+    <label>Stavka</label>
+    <input name="stavka" value="{{ d.stavka }}" readonly>
+  </div>
+  <div class="form-group ec-span-2">
+    <label>Bandlik turi *</label>
+    <select name="basis">
+      <option value="{{ basis_main }}" {% if d.basis == basis_main %}selected{% endif %}>• {{ basis_main }}</option>
+      <option value="{{ basis_external }}" {% if d.basis == basis_external %}selected{% endif %}>• {{ basis_external }}</option>
+      <optgroup label="бошқа:">
+        {% for b in basis_other %}<option value="{{ b }}" {% if d.basis == b %}selected{% endif %}>{{ b }}</option>{% endfor %}
+      </optgroup>
+    </select>
+    <small class="hint">Asosiy ish bo‘yicha yoki tashqi o‘rindoshlik bo‘yicha.</small>
+  </div>
+
+  <div class="form-group ec-span-2">
+    <label>Shartnoma muddati *</label>
+    <div class="hr-radio-row">
+      <label class="hr-radio"><input type="radio" name="term" value="indefinite" {% if d.indefinite %}checked{% endif %}><span>Muddatsiz</span></label>
+      <label class="hr-radio"><input type="radio" name="term" value="fixed" {% if not d.indefinite %}checked{% endif %}><span>Muddatli</span></label>
+    </div>
+    <div data-show-if="term=fixed" class="ec-inline">
+      <label>Tugash sanasi *</label>
+      <input name="end_date" value="{{ d.end_date }}" placeholder="kk.oo.yyyy">
+    </div>
+    <small class="hint">Muddatli tanlanganda tugash sanasi kiritiladi.</small>
+  </div>
+  <div class="form-group">
+    <label>Ish boshlanish sanasi *</label>
+    <input name="start_date" value="{{ d.start_date }}" placeholder="kk.oo.yyyy">
+  </div>
+
+  <div class="form-group ec-span-2">
+    <label>Dastlabki sinov muddati</label>
+    <div class="hr-radio-row">
+      <label class="hr-radio"><input type="radio" name="probation" value="no" {% if not d.probation %}checked{% endif %}><span>Mavjud emas</span></label>
+      <label class="hr-radio"><input type="radio" name="probation" value="yes" {% if d.probation %}checked{% endif %}><span>Mavjud</span></label>
+    </div>
+    <div data-show-if="probation=yes" class="ec-inline">
+      <label>Sinov muddati *</label>
+      <input name="probation_term" value="{{ d.probation_term }}" placeholder="Masalan: 3 oy yoki 20.02.2027 gacha">
+    </div>
+    <small class="hint">Mavjud tanlanganda sinov muddatini kiritish maydoni ochiladi.</small>
+  </div>
+</div>

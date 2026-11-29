@@ -1,0 +1,24 @@
+{% load static %}<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hujjatni tekshirish — FinAccount</title>
+  <link rel="stylesheet" href="{% static 'css/finaccount.css' %}">
+</head>
+<body class="verify-body">
+  <main class="verify-card panel-card">
+    <h1>Hujjat haqiqiy</h1>
+    <p class="hint">FinAccount.uz tizimida shakllantirilgan hujjat ma’lumotlari:</p>
+    <dl class="kv-list">
+      <dt>Hujjat</dt><dd>{{ doc.title }}</dd>
+      <dt>Raqami</dt><dd>{{ doc.number|default:"—" }}</dd>
+      <dt>Sanasi</dt><dd>{{ doc.doc_date|date:"d.m.Y"|default:"—" }}</dd>
+      <dt>Holati</dt><dd>{{ doc.status|default:"—" }}</dd>
+      <dt>Tashkilot</dt><dd>{{ org.name }}</dd>
+      <dt>Xodim</dt><dd>{{ doc.employee.full_name }}</dd>
+      <dt>Bo‘lim / lavozim</dt><dd>{{ doc.employee.workplace.department.name_uz }} / {{ doc.employee.workplace.title_uz }}</dd>
+    </dl>
+  </main>
+</body>
+</html>

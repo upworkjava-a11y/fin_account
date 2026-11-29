@@ -1,0 +1,37 @@
+<h4 class="ec-h">Mehnat shartnomasining rekvizitlari</h4>
+<p class="hint">Maydonlardagi ma’lumotlarni o‘zgartirish yoki yangilash mumkin. “+” orqali box nomi va ma’lumotni yozib, qo‘shimcha ma’lumot kiritiladi.</p>
+
+<h5 class="ec-h5">Xodim ma’lumotlari</h5>
+<div class="ec-grid">
+  <div class="form-group"><label>F.I.Sh. *</label><input name="ee_fio_req" value="{{ d.ee_fio_req }}"></div>
+  <div class="form-group"><label>Pasport *</label><input name="ee_passport" value="{{ d.ee_passport }}"></div>
+  <div class="form-group ec-span-2"><label>Manzil</label><textarea name="ee_address" rows="2">{{ d.ee_address }}</textarea></div>
+  <div class="form-group"><label>Telefon raqami</label><input name="ee_phone" value="{{ d.ee_phone }}"></div>
+  <div class="form-group"><label>JShShIR</label><input name="ee_pinfl" value="{{ d.ee_pinfl }}"></div>
+  <div class="form-group"><label>JBPN</label><input name="ee_jbpn" value="{{ d.ee_jbpn }}"></div>
+  <div class="form-group"><label>Sana</label><input name="ee_date" value="{{ d.ee_date }}"></div>
+</div>
+<div class="ec-rows" id="eeRows">
+  {% for r in d.ee_extra %}
+  <div class="ec-row ec-kv"><input name="ee_x_key" value="{{ r.k }}" placeholder="Sarlavha"><input name="ee_x_val" value="{{ r.v }}" placeholder="Qiymat"><button type="button" class="ec-del">×</button></div>
+  {% endfor %}
+</div>
+<template id="eeTpl"><div class="ec-row ec-kv"><input name="ee_x_key" placeholder="Sarlavha"><input name="ee_x_val" placeholder="Qiymat"><button type="button" class="ec-del">×</button></div></template>
+<button type="button" class="btn btn-outline btn-sm" data-add="eeTpl" data-target="eeRows">+ Ma’lumot qo‘shish</button>
+
+<h5 class="ec-h5">Ish beruvchining ma’lumotlari</h5>
+<div class="ec-grid">
+  <div class="form-group"><label>F.I.Sh. *</label><input name="er_req_fio" value="{{ d.er_req_fio }}"></div>
+  <div class="form-group"><label>Tashkilot nomi *</label><input name="er_org" value="{{ d.er_org }}"></div>
+  <div class="form-group ec-span-2"><label>Joylashgan joyi</label><input name="er_address" value="{{ d.er_address }}"></div>
+  <div class="form-group"><label>Telefon raqami</label><input name="er_phone" value="{{ d.er_phone }}"></div>
+  <div class="form-group"><label>STIR *</label><input name="er_tin" value="{{ d.er_tin }}"></div>
+  <div class="form-group"><label>Sana</label><input name="er_date" value="{{ d.er_date }}"></div>
+</div>
+<div class="ec-rows" id="erRows">
+  {% for r in d.er_extra %}
+  <div class="ec-row ec-kv"><input name="er_x_key" value="{{ r.k }}" placeholder="Sarlavha"><input name="er_x_val" value="{{ r.v }}" placeholder="Qiymat"><button type="button" class="ec-del">×</button></div>
+  {% endfor %}
+</div>
+<template id="erTpl"><div class="ec-row ec-kv"><input name="er_x_key" placeholder="Sarlavha"><input name="er_x_val" placeholder="Qiymat"><button type="button" class="ec-del">×</button></div></template>
+<button type="button" class="btn btn-outline btn-sm" data-add="erTpl" data-target="erRows">+ Ma’lumot qo‘shish</button>

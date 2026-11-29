@@ -1,4 +1,7 @@
 from django.shortcuts import render
+from django.views.decorators.http import require_safe
+
+from core.i18n_labels import get_labels, resolve_lang
 
 JOURNAL_TABS = [
     'checking',
@@ -21,6 +24,7 @@ FORMING_REPORTS = [
 ]
 
 
+@require_safe
 def tax_forms(request):
     forms = [
         {'code': '10001', 'name': 'QQS hisoboti', 'period': 'Choraklik'},
@@ -30,6 +34,7 @@ def tax_forms(request):
     return render(request, 'tax/forms.html', {'forms': forms})
 
 
+@require_safe
 def tax_journal(request):
     tab = request.GET.get('tab', 'accepted')
     if tab not in JOURNAL_TABS:
@@ -37,22 +42,23 @@ def tax_journal(request):
     year = request.GET.get('year', '')
     packet = request.GET.get('packet', '')
     rows = []
+    t = get_labels(resolve_lang(request))
     if year:
         rows = [
             {
                 'name': 'QQS hisoboti',
-                'period': f'1-chorak {year}',
+                'period': f"{t['tax_q1']} {year}",
                 'packet': packet or 'P-10021',
                 'sent': f'15.04.{year}',
-                'status': 'Qabul qilingan',
+                'status': t['st_accepted'],
                 'updated': f'16.04.{year}',
             },
             {
                 'name': 'JShDS',
-                'period': f'Mart {year}',
+                'period': f"{t['tax_march']} {year}",
                 'packet': packet or 'P-10045',
                 'sent': f'10.04.{year}',
-                'status': 'Qabul qilingan',
+                'status': t['st_accepted'],
                 'updated': f'11.04.{year}',
             },
         ]
@@ -69,6 +75,7 @@ def tax_journal(request):
     )
 
 
+@require_safe
 def tax_forming(request):
     return render(
         request,

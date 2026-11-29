@@ -588,6 +588,12 @@ _EN.update({
     'eri_err_identity_missing': 'The certificate has no TIN or PINFL.',
 })
 
+from .i18n_extra import EN_EXTRA, RU_EXTRA, UZ_EXTRA  # noqa: E402
+
+_UZ.update(UZ_EXTRA)
+_RU.update(RU_EXTRA)
+_EN.update(EN_EXTRA)
+
 LABELS = {'uz': _UZ, 'ru': _RU, 'en': _EN}
 
 
@@ -596,3 +602,18 @@ def get_labels(lang_code: str) -> dict:
     if code not in LABELS:
         code = 'uz'
     return LABELS[code]
+
+
+def resolve_lang(request) -> str:
+    """Same rule as the context processor: cookie, session, middleware, then default."""
+    from django.conf import settings
+
+    lang = (
+        request.COOKIES.get(settings.LANGUAGE_COOKIE_NAME)
+        or request.session.get('django_language')
+        or getattr(request, 'LANGUAGE_CODE', None)
+        or settings.LANGUAGE_CODE
+        or 'uz'
+    )
+    lang = lang[:2].lower()
+    return lang if lang in LABELS else 'uz'

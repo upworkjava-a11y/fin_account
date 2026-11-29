@@ -1,4 +1,5 @@
 {% extends 'base_app.html' %}
+{% load static %}
 {% block title %}{{ t.hr_hire }} — {{ t.brand }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t.mod_hr }}</h1>
@@ -29,42 +30,72 @@
       </label>
     </div>
 
-    <div id="uzFields">
-      <h3 class="hr-section-title">2. {{ t.hr_personal }}</h3>
-      <div class="form-row-2">
-        <div class="form-group">
-          <label>{{ t.hr_passport_series }} *</label>
-          <input name="passport_series" value="{{ form.passport_series }}" maxlength="2" placeholder="AA">
-        </div>
-        <div class="form-group">
-          <label>{{ t.hr_passport_number }} *</label>
-          <input name="passport_number" value="{{ form.passport_number }}" maxlength="7" placeholder="1234567">
-        </div>
+    <div id="foreignBox" class="hr-subcard" hidden>
+      <h3>Chet el fuqarosini rasmiylashtirish</h3>
+      <p class="hint">Shaxs maqomini tanlang va hujjat ma’lumotlarini kiriting.</p>
+      <div class="hr-status-tabs">
+        {% for value, label in foreign_choices %}
+        <label class="hr-status-tab">
+          <input type="radio" name="foreign_status" value="{{ value }}" {% if form.foreign_status == value %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="form-group" id="countryGroup">
+        <label>Fuqaroligi (davlat) *</label>
+        <input name="country" value="{{ form.country }}" placeholder="Masalan: Rossiya" list="countryList">
+        <datalist id="countryList">
+          {% for c in countries %}<option value="{{ c }}">{% endfor %}
+        </datalist>
+      </div>
+      <div class="hr-lookup">
+        <button type="button" class="btn btn-primary btn-sm" id="lookupBtn" data-url="{% url 'hr_hire_lookup' workplace.id %}">🔍 Qidirish</button>
+        <table class="data-table hr-lookup-table">
+          <thead><tr><th>F.I.Sh.</th><th>Tug‘ilgan sanasi</th><th>Jinsi</th></tr></thead>
+          <tbody>
+            <tr id="lookupRow"><td colspan="3" class="muted">Xodim ma’lumotlari aniqlangach ko‘rsatiladi</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <h3 class="hr-section-title">2. {{ t.hr_personal }}</h3>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>{{ t.hr_passport_series }} <span id="passReq">*</span></label>
+        <input name="passport_series" id="passSeries" value="{{ form.passport_series }}" maxlength="2" placeholder="AA">
       </div>
       <div class="form-group">
-        <label>{{ t.hr_pinfl }} *</label>
-        <input name="pinfl" value="{{ form.pinfl }}" maxlength="14" placeholder="14 xonali raqam">
+        <label>{{ t.hr_passport_number }} <span id="passReq2">*</span></label>
+        <input name="passport_number" id="passNumber" value="{{ form.passport_number }}" maxlength="7" placeholder="1234567">
       </div>
-      <div class="form-row-2">
-        <div class="form-group">
-          <label>{{ t.hr_last_name }} *</label>
-          <input name="last_name" value="{{ form.last_name }}" placeholder="{{ t.hr_last_name_ph }}">
-        </div>
-        <div class="form-group">
-          <label>{{ t.hr_first_name }} *</label>
-          <input name="first_name" value="{{ form.first_name }}" placeholder="{{ t.hr_first_name_ph }}">
-        </div>
+    </div>
+    <p class="hint" id="idCardHint" hidden>Fuqaroligi bo‘lmagan shaxs uchun pasport majburiy emas (ID karta bo‘lsa kiriting).</p>
+    <div class="form-group">
+      <label>{{ t.hr_pinfl }} *</label>
+      <input name="pinfl" value="{{ form.pinfl }}" maxlength="14" placeholder="14 xonali raqam">
+    </div>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>{{ t.hr_last_name }} *</label>
+        <input name="last_name" value="{{ form.last_name }}" placeholder="{{ t.hr_last_name_ph }}">
       </div>
-      <div class="form-row-2">
-        <div class="form-group">
-          <label>{{ t.hr_middle_name }}</label>
-          <input name="middle_name" value="{{ form.middle_name }}" placeholder="{{ t.hr_middle_name_ph }}">
-        </div>
-        <div class="form-group">
-          <label>{{ t.hr_birth }} *</label>
-          <input name="birth_date" value="{{ form.birth_date }}" placeholder="kk.oo.yyyy">
-        </div>
+      <div class="form-group">
+        <label>{{ t.hr_first_name }} *</label>
+        <input name="first_name" value="{{ form.first_name }}" placeholder="{{ t.hr_first_name_ph }}">
       </div>
+    </div>
+    <div class="form-row-2">
+      <div class="form-group">
+        <label>{{ t.hr_middle_name }}</label>
+        <input name="middle_name" value="{{ form.middle_name }}" placeholder="{{ t.hr_middle_name_ph }}">
+      </div>
+      <div class="form-group">
+        <label>{{ t.hr_birth }} *</label>
+        <input name="birth_date" value="{{ form.birth_date }}" placeholder="kk.oo.yyyy" data-dateselect data-years-back="80" data-years-forward="0">
+      </div>
+    </div>
+    <div class="form-row-2">
       <div class="form-group">
         <label>{{ t.hr_gender }} *</label>
         <select name="gender">
@@ -73,6 +104,14 @@
           <option value="female" {% if form.gender == 'female' %}selected{% endif %}>{{ t.hr_female }}</option>
         </select>
       </div>
+      <div class="form-group">
+        <label>Telefon raqami</label>
+        <input name="phone" value="{{ form.phone }}" placeholder="+998 90 123-45-67">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Yashash manzili</label>
+      <input name="address" value="{{ form.address }}" placeholder="Viloyat, tuman, ko‘cha, uy">
     </div>
 
     <h3 class="hr-section-title">3. {{ t.hr_hire_mode }}</h3>
@@ -92,23 +131,86 @@
       <button class="btn btn-primary" type="submit" id="nextBtn">{{ t.hr_next }}</button>
     </div>
   </form>
+  {% if workplace.draft %}
+  <form method="post" action="{% url 'hr_hire_discard' workplace.id %}" onsubmit="return confirm('Saqlangan qoralama o‘chirilsinmi?');" class="hr-discard">
+    {% csrf_token %}
+    <small class="hint">Bu ish o‘rni uchun saqlangan qoralama bor.</small>
+    <button class="btn btn-outline btn-sm btn-danger-soft" type="submit">Qoralamani o‘chirish</button>
+  </form>
+  {% endif %}
 </div>
 <script>
 (function () {
   const form = document.getElementById('hireForm');
   if (!form) return;
-  const uz = form.querySelector('input[name="citizenship"][value="uz"]');
   const foreign = form.querySelector('input[name="citizenship"][value="foreign"]');
-  const fields = document.getElementById('uzFields');
+  const uz = form.querySelector('input[name="citizenship"][value="uz"]');
+  const box = document.getElementById('foreignBox');
+  const series = document.getElementById('passSeries');
+  const number = document.getElementById('passNumber');
+  const hint = document.getElementById('idCardHint');
+  const country = document.getElementById('countryGroup');
+  const req = [document.getElementById('passReq'), document.getElementById('passReq2')];
+
   function sync() {
-    fields.style.opacity = foreign.checked ? '0.45' : '1';
-    fields.querySelectorAll('input,select').forEach((el) => {
-      el.disabled = foreign.checked;
+    const isForeign = foreign.checked;
+    box.hidden = !isForeign;
+    const status = (form.querySelector('input[name="foreign_status"]:checked') || {}).value;
+    series.maxLength = isForeign ? 10 : 2;
+    number.maxLength = isForeign ? 20 : 7;
+    series.placeholder = isForeign ? 'A123' : 'AA';
+    number.placeholder = isForeign ? '0000000' : '1234567';
+    const stateless = isForeign && status === 'stateless';
+    hint.hidden = !stateless;
+    country.hidden = stateless;
+    req.forEach((el) => { el.hidden = stateless; });
+    form.querySelectorAll('.hr-status-tab').forEach((el) => {
+      el.classList.toggle('active', el.querySelector('input').checked);
     });
   }
-  uz.addEventListener('change', sync);
-  foreign.addEventListener('change', sync);
+  form.querySelectorAll('input[name="citizenship"], input[name="foreign_status"]').forEach((el) => {
+    el.addEventListener('change', sync);
+  });
   sync();
+
+  /* "Qidirish": look the person up among known FinAccount people and prefill the form */
+  const lookupBtn = document.getElementById('lookupBtn');
+  const lookupRow = document.getElementById('lookupRow');
+  if (lookupBtn) {
+    lookupBtn.addEventListener('click', async () => {
+      const q = new URLSearchParams({
+        pinfl: form.pinfl.value.trim(),
+        series: form.passport_series.value.trim(),
+        number: form.passport_number.value.trim(),
+      });
+      lookupRow.innerHTML = '<td colspan="3" class="muted">Qidirilmoqda…</td>';
+      try {
+        const res = await fetch(lookupBtn.dataset.url + '?' + q.toString());
+        const data = await res.json();
+        if (!data.found) {
+          lookupRow.innerHTML = '';
+          const td = document.createElement('td');
+          td.colSpan = 3; td.className = 'muted'; td.textContent = data.error;
+          lookupRow.appendChild(td);
+          return;
+        }
+        lookupRow.innerHTML = '';
+        [`${data.last_name} ${data.first_name} ${data.middle_name}`.trim(), data.birth_date, data.gender_label].forEach((text) => {
+          const td = document.createElement('td'); td.textContent = text || '—'; lookupRow.appendChild(td);
+        });
+        form.last_name.value = data.last_name;
+        form.first_name.value = data.first_name;
+        form.middle_name.value = data.middle_name;
+        form.birth_date.value = data.birth_date;
+        form.gender.value = data.gender;
+        if (!form.pinfl.value && data.pinfl) form.pinfl.value = data.pinfl;
+        if (data.country && !form.country.value) form.country.value = data.country;
+      } catch (err) {
+        lookupRow.innerHTML = '<td colspan="3" class="muted">Qidiruvda xatolik. Qayta urinib ko‘ring.</td>';
+      }
+    });
+  }
 })();
 </script>
+<script src="{% static 'js/dateselect.js' %}"></script>
 {% endblock %}

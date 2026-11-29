@@ -1,0 +1,20 @@
+<div class="form-group">
+  <label>9. Ish kuni rejimi</label>
+  <div class="hr-radio-stack">
+    {% for value, label in hours_modes %}
+    <label class="hr-radio"><input type="radio" name="hours_mode" value="{{ value }}" {% if d.hours_mode == value %}checked{% endif %}><span>{{ label }}</span></label>
+    {% endfor %}
+  </div>
+</div>
+<div class="form-group">
+  <label>10. Ish kunlari</label>
+  <select name="shift_type">
+    {% for value, label in shift_types %}<option value="{{ value }}" {% if d.shift_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+</div>
+{% include 'hr/econtract/_day_rows.html' %}
+<div class="ec-week">
+  <strong>Ish haftasi</strong>
+  <input name="week_days" value="{{ d.week_days }}" size="3"> kunlik, ish vaqtining davomiyligi haftasiga
+  <input name="week_hours" value="{{ d.week_hours }}" size="4"> soat
+</div>

@@ -1,0 +1,288 @@
+﻿{% extends 'base_app.html' %}
+{% load static %}
+{% block title %}Xodim kartochkasi — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/_hr_mode_tabs.html' %}
+
+<div class="emp-head">
+  <a class="ec-back" href="{% url 'hr_employees' %}?dept={{ wp.department_id }}" title="Ortga">←</a>
+  <div>
+    <h2>Xodim kartochkasi</h2>
+    <p class="emp-name">
+      {{ emp.full_name }}
+      {% if emp.is_active %}<span class="badge ok">Aktiv</span>{% else %}<span class="badge bad">Ishdan bo‘shagan</span>{% endif %}
+    </p>
+    <p class="hint">{{ wp.department.name_uz }} · {{ wp.title_uz }}{% if not emp.is_active %} · {{ emp.dismissed_at|date:"d.m.Y" }} sanasida bo‘shagan{% endif %}</p>
+  </div>
+</div>
+
+{% if errors %}<ul class="form-errors">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+<div class="emp-tabs" role="tablist">
+  <button type="button" class="emp-tab" data-tab="personal">Shaxsiy ma’lumotlar</button>
+  <button type="button" class="emp-tab" data-tab="contact">Aloqa ma’lumotlari</button>
+  <button type="button" class="emp-tab" data-tab="job">Ish joyi</button>
+  <button type="button" class="emp-tab" data-tab="contract">Mehnat shartnomasi</button>
+  <button type="button" class="emp-tab" data-tab="schedule">Ish rejimi va ta’til</button>
+  <button type="button" class="emp-tab" data-tab="docs">Hujjatlar</button>
+</div>
+
+<form method="post" id="cardForm" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="action" value="save">
+  <input type="hidden" name="active_tab" id="activeTab" value="{{ active_tab }}">
+  <fieldset class="emp-fieldset" {% if not editable %}disabled{% endif %}>
+
+    <section class="panel-card emp-panel" data-panel="personal">
+      <h3 class="hr-section-title">Shaxsiy ma’lumotlar</h3>
+      <div class="ec-grid ec-grid-3">
+        <div class="form-group"><label>Familiyasi *</label><input name="last_name" value="{{ f.last_name }}"></div>
+        <div class="form-group"><label>Ismi *</label><input name="first_name" value="{{ f.first_name }}"></div>
+        <div class="form-group"><label>Otasining ismi</label><input name="middle_name" value="{{ f.middle_name }}"></div>
+        <div class="form-group"><label>Tug‘ilgan sanasi *</label><input name="birth_date" value="{{ f.birth_date }}" placeholder="kk.oo.yyyy"></div>
+        <div class="form-group">
+          <label>Jinsi *</label>
+          <select name="gender">
+            <option value="">—</option>
+            <option value="male" {% if f.gender == 'male' %}selected{% endif %}>Erkak</option>
+            <option value="female" {% if f.gender == 'female' %}selected{% endif %}>Ayol</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Fuqaroligi</label>
+          <input value="{% if emp.citizenship == 'uz' %}O‘zbekiston{% else %}Chet el fuqarosi / fuqaroligi bo‘lmagan shaxs{% endif %}" disabled>
+        </div>
+        {% if emp.citizenship == 'foreign' %}
+        <div class="form-group">
+          <label>Maqomi</label>
+          <select name="foreign_status">
+            <option value="stateless" {% if f.foreign_status == 'stateless' %}selected{% endif %}>Fuqaroligi bo‘lmagan shaxs</option>
+            <option value="resident" {% if f.foreign_status == 'resident' %}selected{% endif %}>Rezident</option>
+            <option value="nonresident" {% if f.foreign_status == 'nonresident' %}selected{% endif %}>Norezident</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Davlat</label><input name="country" value="{{ f.country }}"></div>
+        {% endif %}
+        <div class="form-group"><label>Pasport seriyasi *</label><input name="passport_series" value="{{ f.passport_series }}" maxlength="10"></div>
+        <div class="form-group"><label>Pasport raqami *</label><input name="passport_number" value="{{ f.passport_number }}" maxlength="20"></div>
+        <div class="form-group"><label>JShShIR *</label><input name="pinfl" value="{{ f.pinfl }}" maxlength="14"></div>
+      </div>
+    </section>
+
+    <section class="panel-card emp-panel" data-panel="contact">
+      <h3 class="hr-section-title">Aloqa ma’lumotlari</h3>
+      <div class="ec-grid">
+        <div class="form-group"><label>Telefon raqami</label><input name="phone" value="{{ f.phone }}" placeholder="+998 90 123-45-67"></div>
+        <div class="form-group"><label>E-mail</label><input name="email" value="{{ f.email }}"></div>
+        <div class="form-group ec-span-2"><label>Yashash manzili</label><textarea name="address" rows="2">{{ f.address }}</textarea></div>
+      </div>
+    </section>
+
+    <section class="panel-card emp-panel" data-panel="job">
+      <h3 class="hr-section-title">Ish joyi</h3>
+      <div class="ec-grid ec-grid-3">
+        <div class="form-group">
+          <label>Bo‘lim</label>
+          <select name="department_id">
+            {% for d in departments %}<option value="{{ d.id }}" {% if f.department_id == d.id|stringformat:'s' %}selected{% endif %}>{{ d.name_uz }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group"><label>Lavozim</label><input value="{{ wp.title_uz }}" disabled></div>
+        <div class="form-group"><label>Stavka</label><input name="stavka" value="{{ f.stavka }}"></div>
+        <div class="form-group">
+          <label>Ish haqi (gross, oklad)</label>
+          <input name="salary_amount" id="salaryAmount" value="{{ f.salary_amount }}" {% if f.salary_staff %}disabled{% endif %}>
+        </div>
+        <div class="form-group ec-span-2">
+          <label>&nbsp;</label>
+          <label class="hr-check"><input type="checkbox" name="salary_staff" id="salaryStaff" {% if f.salary_staff %}checked{% endif %}><span>Ish haqi shtat jadvaliga (ichki tarif rejasi) muvofiq belgilanadi</span></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-card emp-panel" data-panel="contract">
+      <h3 class="hr-section-title">Mehnat shartnomasi</h3>
+      {% if contract %}
+      <div class="emp-contract-summary">
+        <span><small>Shakli</small><strong>{{ contract.get_mode_display }}</strong></span>
+        {% if contract.form_type %}<span><small>Elektron shartnoma turi</small><strong>{{ contract_form_title }}</strong></span>{% endif %}
+        <span><small>Holati</small><strong>{{ contract_status_label }}</strong></span>
+        {% if contract_doc %}
+        <span class="emp-contract-links">
+          <a class="btn btn-outline btn-sm" href="{% url 'hr_document_view' contract_doc.id %}">👁 Shartnomani ko‘rish</a>
+          <a class="btn btn-outline btn-sm" href="{% url 'hr_document_download' contract_doc.id %}">⬇ PDF</a>
+        </span>
+        {% endif %}
+      </div>
+      <div class="ec-grid ec-grid-3">
+        <div class="form-group"><label>Shartnoma raqami *</label><input name="contract_number" value="{{ f.contract_number }}"></div>
+        <div class="form-group"><label>Shartnoma sanasi *</label><input name="contract_date" value="{{ f.contract_date }}" placeholder="kk.oo.yyyy"></div>
+        <div class="form-group">
+          <label>Shartnoma turi</label>
+          <select name="contract_type">
+            <option value="main" {% if f.contract_type == 'main' %}selected{% endif %}>Asosiy ish bo‘yicha</option>
+            <option value="external" {% if f.contract_type == 'external' %}selected{% endif %}>Tashqi o‘rindoshlik bo‘yicha</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Tugash sanasi</label>
+          <input name="end_date" id="cEnd" value="{{ f.end_date }}" placeholder="kk.oo.yyyy" {% if f.indefinite %}disabled{% endif %}>
+        </div>
+        <div class="form-group"><label>&nbsp;</label>
+          <label class="hr-check"><input type="checkbox" name="indefinite" id="cIndef" {% if f.indefinite %}checked{% endif %}><span>Muddatsiz</span></label>
+        </div>
+        <div class="form-group"><label>Ish boshlangan sana *</label><input name="start_date" value="{{ f.start_date }}" placeholder="kk.oo.yyyy"></div>
+        <div class="form-group"><label>Buyruq raqami</label><input name="order_number" value="{{ f.order_number }}"></div>
+        <div class="form-group"><label>Buyruq sanasi</label><input name="order_date" value="{{ f.order_date }}" placeholder="kk.oo.yyyy"></div>
+      </div>
+      {% else %}
+      <p class="hint">Bu xodim uchun shartnoma topilmadi.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel-card emp-panel" data-panel="schedule">
+      <h3 class="hr-section-title">Ish rejimi va ta’til</h3>
+      <div class="ec-grid ec-grid-3">
+        <div class="form-group">
+          <label>Ish kuni rejimi</label>
+          <select name="hours_mode">
+            {% for value, label in hours_modes %}<option value="{{ value }}" {% if f.hours_mode == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group"><label>Ish haftasi (kun)</label><input name="week_days" value="{{ f.week_days }}"></div>
+        <div class="form-group"><label>Haftasiga (soat)</label><input name="week_hours" value="{{ f.week_hours }}"></div>
+        <div class="form-group"><label>Asosiy ta’til (kun)</label><input name="leave_main" value="{{ f.leave_main }}"></div>
+        <div class="form-group"><label>Qo‘shimcha ta’til (kun)</label><input name="leave_extra" value="{{ f.leave_extra }}"></div>
+      </div>
+    </section>
+  </fieldset>
+</form>
+
+<section class="panel-card emp-panel" data-panel="docs">
+  <div class="hr-panel-head">
+    <h3>Hujjatlar</h3>
+  </div>
+  <table class="data-table">
+    <thead><tr><th>№</th><th>Hujjat nomi</th><th>Sana</th><th>Holati</th><th>Amallar</th></tr></thead>
+    <tbody>
+      {% for doc in docs %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td>{{ doc.title }}</td>
+        <td>{{ doc.doc_date|date:"d.m.Y"|default:"—" }}</td>
+        <td><span class="badge ok">{{ doc.status|default:"—" }}</span></td>
+        <td class="hr-row-actions">
+          {% if doc.is_generated %}
+            <a class="btn btn-outline btn-sm" href="{% url 'hr_document_view' doc.id %}" title="Ko‘rish">👁</a>
+          {% endif %}
+          <a class="btn btn-outline btn-sm" href="{% url 'hr_document_download' doc.id %}" title="Yuklab olish">⬇</a>
+          {% if doc.kind == 'contract' and doc.status != 'Imzolangan' and editable %}
+          <form method="post" action="{% url 'hr_document_sign' doc.id %}" onsubmit="return confirm('Xodim shartnomani imzolaganini tasdiqlaysizmi?');">
+            {% csrf_token %}<button class="btn btn-outline btn-sm" type="submit" title="Imzolangan deb belgilash">✍ Imzolandi</button>
+          </form>
+          {% endif %}
+          {% if not doc.is_generated %}
+          <form method="post" action="{% url 'hr_document_delete' doc.id %}" onsubmit="return confirm('Hujjat o‘chirilsinmi?');">
+            {% csrf_token %}<button class="btn btn-outline btn-sm btn-danger-soft" type="submit" title="O‘chirish">🗑</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5">Hujjatlar yo‘q.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <form method="post" enctype="multipart/form-data" class="emp-upload">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="upload">
+    <h4 class="ec-h5">Tashqaridan hujjat yuklash</h4>
+    <div class="ec-grid">
+      <div class="form-group"><label>Hujjat nomi</label><input name="title" placeholder="Masalan: Diplom nusxasi"></div>
+      <div class="form-group"><label>Fayl (PDF, Word, Excel, rasm — 10 MB gacha) *</label><input type="file" name="file"></div>
+    </div>
+    <button class="btn btn-outline" type="submit">+ Hujjat qo‘shish</button>
+  </form>
+</section>
+
+<div class="emp-bar">
+  {% if editable %}
+    <button type="button" class="btn btn-danger-outline" id="openDismiss">Ishdan bo‘shatish</button>
+    <button type="submit" form="cardForm" class="btn btn-primary" id="saveBtn">Saqlash</button>
+  {% else %}
+    <span class="hint">Xodim ishdan bo‘shagan: kartochka faqat ko‘rish rejimida. Yil oxirigacha ro‘yxatda saqlanadi, keyin arxivga o‘tadi.</span>
+  {% endif %}
+</div>
+
+{% if editable %}
+<div class="hr-modal-backdrop" id="dismissModal" {% if not open_dismiss %}hidden{% endif %}>
+  <div class="hr-modal">
+    <h2>Ishdan bo‘shatish</h2>
+    {% if dismiss_errors %}<ul class="form-errors">{% for e in dismiss_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="dismiss">
+      <div class="form-group">
+        <label>Mehnat shartnomasini bekor qilish sanasi *</label>
+        <input name="dismiss_date" value="{{ dismiss_form.dismiss_date }}" placeholder="kk.oo.yyyy" data-dateselect data-years-back="3" data-years-forward="1">
+      </div>
+      <div class="form-row-2">
+        <div class="form-group"><label>Buyruq raqami *</label><input name="order_number" value="{{ dismiss_form.order_number }}"></div>
+        <div class="form-group"><label>Buyruq sanasi *</label><input name="order_date" value="{{ dismiss_form.order_date }}" placeholder="kk.oo.yyyy" data-dateselect data-years-back="3" data-years-forward="1"></div>
+      </div>
+      <div class="form-group">
+        <label>Mehnat shartnomasini bekor qilish sababi *</label>
+        <select name="reason">
+          <option value="">Asosni tanlang</option>
+          {% for r in dismiss_reasons %}<option value="{{ r }}" {% if dismiss_form.reason == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="hr-form-actions">
+        <button type="button" class="btn btn-outline" id="closeDismiss">Bekor qilish</button>
+        <button type="submit" class="btn btn-danger">Ishdan bo‘shatishni tasdiqlash</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<script src="{% static 'js/dateselect.js' %}"></script>
+<script>
+(function () {
+  const tabs = document.querySelectorAll('.emp-tab');
+  const panels = document.querySelectorAll('.emp-panel');
+  const hidden = document.getElementById('activeTab');
+  const bar = document.querySelector('.emp-bar');
+  function show(name) {
+    panels.forEach((p) => { p.hidden = p.dataset.panel !== name; });
+    tabs.forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+    if (hidden) hidden.value = name;
+    const saveBtn = document.getElementById('saveBtn');
+    if (saveBtn) saveBtn.hidden = name === 'docs';
+  }
+  tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.tab)));
+  show('{{ active_tab }}');
+
+  const staff = document.getElementById('salaryStaff');
+  const amount = document.getElementById('salaryAmount');
+  if (staff && amount) {
+    staff.addEventListener('change', () => { amount.disabled = staff.checked; if (staff.checked) amount.value = ''; });
+  }
+  const indef = document.getElementById('cIndef');
+  const end = document.getElementById('cEnd');
+  if (indef && end) {
+    indef.addEventListener('change', () => { end.disabled = indef.checked; if (indef.checked) end.value = ''; });
+  }
+
+  const modal = document.getElementById('dismissModal');
+  const open = document.getElementById('openDismiss');
+  const close = document.getElementById('closeDismiss');
+  if (open && modal) open.addEventListener('click', () => { modal.hidden = false; });
+  if (close && modal) close.addEventListener('click', () => { modal.hidden = true; });
+  if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+})();
+</script>
+{% endblock %}

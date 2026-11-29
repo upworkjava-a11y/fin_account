@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from django.views.decorators.http import require_safe
 
 DEMO_ACCOUNTS = [
     {
@@ -61,10 +62,12 @@ ARCHIVE_ROWS = [
 ]
 
 
+@require_safe
 def bank_turnover(request):
     return render(request, 'bank/turnover.html', {'accounts': DEMO_ACCOUNTS})
 
 
+@require_safe
 def bank_auto(request):
     year = request.GET.get('year', '2026')
     month = request.GET.get('month', '1')
@@ -75,5 +78,6 @@ def bank_auto(request):
     )
 
 
+@require_safe
 def bank_archive(request):
     return render(request, 'bank/archive.html', {'rows': ARCHIVE_ROWS})

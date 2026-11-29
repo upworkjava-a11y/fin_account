@@ -1,0 +1,43 @@
+<div class="ec-grid">
+  <div class="form-group ec-span-2">
+    <label>Shartnoma raqami *</label>
+    <input name="number" value="{{ d.number }}" required>
+  </div>
+  <div class="form-group">
+    <label>Shartnoma tuzilgan joy (viloyat / shahar) *</label>
+    <select name="region">
+      {% for r in regions %}<option value="{{ r }}" {% if d.region == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Tuman / shahar</label>
+    <select name="district" id="ecDistrict" data-current="{{ d.district }}">
+      <option value="">—</option>
+    </select>
+    <script id="ecDistrictsData" type="application/json">{{ districts_json|safe }}</script>
+  </div>
+  <div class="form-group">
+    <label>Shartnoma tuzilgan sana *</label>
+    <input name="date" value="{{ d.date }}" placeholder="kk.oo.yyyy">
+  </div>
+  <div class="form-group ec-span-2">
+    <label>Tashkilot nomi *</label>
+    <input name="org_name" value="{{ d.org_name }}">
+    <small class="hint">Tashkilot ma’lumotlari bo‘limidan avtomatik olindi; qo‘lda to‘g‘rilash mumkin.</small>
+  </div>
+  <div class="form-group ec-span-2">
+    <label>Ish beruvchi rahbarining lavozimi *</label>
+    <select name="er_position">
+      {% for p in employer_positions %}<option value="{{ p }}" {% if d.er_position == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label>Ish beruvchi rahbarining F.I.Sh. *</label>
+    <input name="er_fio" value="{{ d.er_fio }}">
+  </div>
+  <div class="form-group">
+    <label>Xodimning F.I.Sh. *</label>
+    <input name="ee_fio" value="{{ d.ee_fio }}">
+  </div>
+</div>
+<p class="hint">Rahbar ma’lumotlari “Tashkilot ma’lumotlari” bo‘limidagi ma’lumotlar asosida ko‘rsatiladi. Xodim ma’lumotlari kiritilgan pasport ma’lumotlari asosida aks ettirilgan.</p>

@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from django.views.decorators.http import require_safe
 
 DEMO_PAYMENTS = [
     {
@@ -43,14 +44,17 @@ DEMO_COUNTERPARTIES = [
 ]
 
 
+@require_safe
 def payment_history(request):
     return render(request, 'payments/history.html', {'payments': DEMO_PAYMENTS})
 
 
+@require_safe
 def payment_create(request):
     return render(request, 'payments/create.html')
 
 
+@require_safe
 def recon_tax(request):
     return render(
         request,
@@ -63,6 +67,7 @@ def recon_tax(request):
     )
 
 
+@require_safe
 def recon_counterparties(request):
     return render(
         request,

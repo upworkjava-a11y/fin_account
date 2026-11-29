@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 
 from django.db import models
@@ -63,7 +64,29 @@ class Workplace(models.Model):
             return 'Shtat jadvaliga muvofiq'
         if self.salary_amount is None:
             return '—'
-        return f'{self.salary_amount:,.0f}'.replace(',', ' ')
+        return f'{self.salary_amount:,.0f}'.replace(',', ' ') + ' so‘m'
+
+    @property
+    def draft(self):
+        """Saved unfinished hiring for this seat (None if there is none)."""
+        try:
+            return self.hire_draft
+        except HireDraft.DoesNotExist:
+            return None
+
+    @property
+    def stavka_display(self):
+        return f'{self.stavka:.2f}'.replace('.', ',')
+
+    @property
+    def employee(self):
+        """Currently active employee on this seat (None when vacant)."""
+        cache = getattr(self, '_prefetched_objects_cache', {}).get('staff')
+        items = cache if cache is not None else self.staff.all()
+        for item in items:
+            if item.status == Employee.STATUS_ACTIVE:
+                return item
+        return None
 
 
 class Employee(models.Model):
@@ -73,17 +96,40 @@ class Employee(models.Model):
         (CITIZEN_UZ, "O'zbekiston Respublikasi fuqarosi"),
         (CITIZEN_FOREIGN, "Chet el fuqarosi / Fuqaroligi bo'lmagan shaxs"),
     ]
+    FOREIGN_STATELESS = 'stateless'
+    FOREIGN_RESIDENT = 'resident'
+    FOREIGN_NONRESIDENT = 'nonresident'
+    FOREIGN_CHOICES = [
+        (FOREIGN_STATELESS, "Fuqaroligi bo'lmagan shaxs"),
+        (FOREIGN_RESIDENT, "Yashash uchun ruxsatnomasi mavjud chet el fuqarosi (O'zbekiston rezidenti)"),
+        (FOREIGN_NONRESIDENT, "Chet el fuqarosi (O'zbekiston norezidenti)"),
+    ]
     GENDER_M = 'male'
     GENDER_F = 'female'
     GENDER_CHOICES = [
         (GENDER_M, 'Erkak'),
         (GENDER_F, 'Ayol'),
     ]
+    STATUS_ACTIVE = 'active'
+    STATUS_DISMISSED = 'dismissed'
+    STATUS_CHOICES = [
+        (STATUS_ACTIVE, 'Aktiv'),
+        (STATUS_DISMISSED, "Ishdan bo'shagan"),
+    ]
 
-    workplace = models.OneToOneField(Workplace, on_delete=models.CASCADE, related_name='employee')
+    workplace = models.ForeignKey(Workplace, on_delete=models.CASCADE, related_name='staff')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_ACTIVE)
+    dismissed_at = models.DateField(null=True, blank=True)
+    dismissal_reason = models.TextField(blank=True)
+    dismissal_order_number = models.CharField(max_length=64, blank=True)
+    dismissal_order_date = models.DateField(null=True, blank=True)
     citizenship = models.CharField(max_length=20, choices=CITIZEN_CHOICES, default=CITIZEN_UZ)
-    passport_series = models.CharField(max_length=2, blank=True)
-    passport_number = models.CharField(max_length=10, blank=True)
+    foreign_status = models.CharField(max_length=20, choices=FOREIGN_CHOICES, blank=True)
+    country = models.CharField(max_length=120, blank=True)
+    address = models.TextField(blank=True)
+    email = models.CharField(max_length=120, blank=True)
+    passport_series = models.CharField(max_length=10, blank=True)
+    passport_number = models.CharField(max_length=20, blank=True)
     pinfl = models.CharField(max_length=14, blank=True)
     last_name = models.CharField(max_length=120)
     first_name = models.CharField(max_length=120)
@@ -108,6 +154,18 @@ class Employee(models.Model):
     @property
     def fio_short(self):
         return f'{self.last_name} {self.first_name}'.strip()
+
+    @property
+    def is_active(self):
+        return self.status == self.STATUS_ACTIVE
+
+    @property
+    def passport_full(self):
+        return f'{self.passport_series}{self.passport_number}'.strip()
+
+    @property
+    def current_contract(self):
+        return self.contracts.order_by('-created_at', '-id').first()
 
 
 class LaborContract(models.Model):
@@ -138,10 +196,45 @@ class LaborContract(models.Model):
     order_number = models.CharField(max_length=64, blank=True)
     order_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=32, default='active')
+    data = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['-created_at']
+
+
+class EmployeeDocument(models.Model):
+    KIND_CONTRACT = 'contract'
+    KIND_ORDER_HIRE = 'order_hire'
+    KIND_ORDER_DISMISS = 'order_dismiss'
+    KIND_UPLOAD = 'upload'
+    KIND_CHOICES = [
+        (KIND_CONTRACT, 'Mehnat shartnomasi'),
+        (KIND_ORDER_HIRE, 'Ishga qabul qilish buyrug‘i'),
+        (KIND_ORDER_DISMISS, 'Ishdan bo‘shatish buyrug‘i'),
+        (KIND_UPLOAD, 'Yuklangan hujjat'),
+    ]
+
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='documents')
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES, default=KIND_UPLOAD)
+    title = models.CharField(max_length=255)
+    doc_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=64, blank=True)
+    number = models.CharField(max_length=64, blank=True)
+    file = models.FileField(upload_to='hr_docs/%Y/%m/', blank=True)
+    blocks = models.JSONField(default=list, blank=True)
+    token = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def is_generated(self):
+        return self.kind != self.KIND_UPLOAD
 
 
 class HrOrder(models.Model):
@@ -186,6 +279,25 @@ def _employee(workplace, **kwargs):
     if existing:
         return existing
     return Employee.objects.create(workplace=workplace, **kwargs)
+
+
+class HireDraft(models.Model):
+    """Unfinished hiring (candidate data + electronic-contract wizard) saved by "Qoralama saqlash"."""
+
+    workplace = models.OneToOneField(Workplace, on_delete=models.CASCADE, related_name='hire_draft')
+    candidate = models.JSONField(default=dict, blank=True)
+    contract_draft = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+
+    @property
+    def has_contract_draft(self):
+        return bool(self.contract_draft)
+
+    def __str__(self):
+        return f'Draft for workplace {self.workplace_id}'
 
 
 def ensure_hr_seed():

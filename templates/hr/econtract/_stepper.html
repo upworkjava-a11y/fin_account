@@ -1,0 +1,18 @@
+<aside class="panel-card ec-stepper">
+  <h4>Bo‘lim</h4>
+  <ol>
+    {% for s in steps %}
+    <li class="{% if s.current %}is-current{% endif %} {% if s.done %}is-done{% endif %} {% if not s.enabled %}is-locked{% endif %}">
+      {% if s.enabled %}
+        <a href="{% url 'hr_econtract_step' workplace.id s.n %}">
+          <span class="ec-dot">{% if s.done %}✓{% else %}{{ s.n }}{% endif %}</span>
+          <span>{{ s.n }}-qadam: {{ s.title }}</span>
+        </a>
+      {% else %}
+        <span class="ec-dot">{{ s.n }}</span>
+        <span>{{ s.n }}-qadam: {{ s.title }}</span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</aside>

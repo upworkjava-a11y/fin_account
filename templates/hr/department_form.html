@@ -49,7 +49,7 @@
   const err = document.getElementById('ruError');
   const form = document.getElementById('deptForm');
   if (!input || !form) return;
-  const re = /^[А-Яа-яЁёІіЇїЄєҒғҚқҢңӨөҮүҰұҺһ0-9\s\.,\-\(\)«»\"'/:;]*$/;
+  const re = /^[А-Яа-яЁёІіЇїЄєҒғҚқҢңӨөҮүҰұҺһ0-9\s\.,\-\(\)«»\"'/:;№]*$/;
   function check() {
     const ok = !input.value.trim() || re.test(input.value.trim());
     err.hidden = ok;

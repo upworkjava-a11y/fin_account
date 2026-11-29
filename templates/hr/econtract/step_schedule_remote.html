@@ -1,0 +1,18 @@
+﻿<div class="form-group">
+  <label>9. Masofadan turib ishlash jadvali</label>
+  <p class="hint">Masofadan ishlaydigan kunlar va soatlarni kiriting; “+ Kun qo‘shish” orqali kunlar qo‘shiladi.</p>
+</div>
+{% include 'hr/econtract/_day_rows.html' %}
+<div class="form-group">
+  <label>10. Ish kuni rejimi</label>
+  <div class="hr-radio-row cols-3">
+    {% for value, label in hours_modes %}
+    <label class="hr-radio"><input type="radio" name="hours_mode" value="{{ value }}" {% if d.hours_mode == value %}checked{% endif %}><span>{{ label }}</span></label>
+    {% endfor %}
+  </div>
+</div>
+<div class="ec-week">
+  <strong>Ish haftasi</strong>
+  <input name="week_days" value="{{ d.week_days }}" size="3"> kunlik, ish vaqtining davomiyligi haftasiga
+  <input name="week_hours" value="{{ d.week_hours }}" size="4"> soat
+</div>

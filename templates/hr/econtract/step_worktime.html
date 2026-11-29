@@ -1,0 +1,27 @@
+﻿{% with row=d.days.0 %}
+<div class="form-group">
+  <label>10. Ish kuni rejimi</label>
+  <div class="hr-radio-row cols-3">
+    {% for value, label in hours_modes %}
+    <label class="hr-radio"><input type="radio" name="hours_mode" value="{{ value }}" {% if d.hours_mode == value %}checked{% endif %}><span>{{ label }}</span></label>
+    {% endfor %}
+  </div>
+</div>
+<div class="form-group">
+  <label>Vaqt va tartib</label>
+  <span class="ec-time">
+    <select name="day_from">{% for tm in times %}<option value="{{ tm }}" {% if row.from == tm %}selected{% endif %}>{{ tm }}</option>{% endfor %}</select>
+    –
+    <select name="day_to">{% for tm in times %}<option value="{{ tm }}" {% if row.to == tm %}selected{% endif %}>{{ tm }}</option>{% endfor %}</select>
+  </span>
+</div>
+<div class="form-group">
+  <label>Tushlik tanaffusi</label>
+  <span class="ec-time">
+    <select name="lunch_from">{% for tm in times %}<option value="{{ tm }}" {% if row.lunch_from == tm %}selected{% endif %}>{{ tm }}</option>{% endfor %}</select>
+    –
+    <select name="lunch_to">{% for tm in times %}<option value="{{ tm }}" {% if row.lunch_to == tm %}selected{% endif %}>{{ tm }}</option>{% endfor %}</select>
+  </span>
+</div>
+<p class="hint">Ish kuni rejimi uchala mavsumiy shartnoma bandida bir xil qo‘llanadi.</p>
+{% endwith %}

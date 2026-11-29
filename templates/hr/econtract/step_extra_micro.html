@@ -1,0 +1,104 @@
+{% with e4=d.e4 %}
+<div class="ec-section">
+  <p class="ec-clause"><strong>13</strong> Mehnat kodeksida nazarda tutilgan asosdan tashqari, ish beruvchi quyidagi asoslarga ko‘ra shartnomani bekor qilishga haqlidir:</p>
+  <div class="hr-radio-stack">
+    <label class="hr-radio"><input type="radio" name="basis_mode" value="law" {% if e4.basis_mode != 'custom' %}checked{% endif %}><span>Mehnat kodeksida nazarda tutilgan asoslarga muvofiq shartnomani bekor qilish</span></label>
+    <label class="hr-radio"><input type="radio" name="basis_mode" value="custom" {% if e4.basis_mode == 'custom' %}checked{% endif %}><span>Asoslarni ko‘rsatish</span></label>
+  </div>
+  <div data-show-if="basis_mode=custom" class="ec-checklist">
+    <p class="hint">Asoslarni tanlang:</p>
+    {% for code, text, ph, saved in e4_basis %}
+    <div class="ec-check-item">
+      <label class="hr-check"><input type="checkbox" name="b13_on_{{ code }}" {% if saved.on %}checked{% endif %}><span><strong>{{ code }})</strong> {{ text }}</span></label>
+      {% if ph %}
+      <div class="ec-check-detail"><input name="b13_text_{{ code }}" value="{{ saved.text }}" placeholder="{{ ph }}"><small class="hint">Maydon bo‘sh qolishi mumkin emas.</small></div>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <div class="ec-rows" id="b13Rows">
+      {% for item in e4.basis_extra %}<div class="ec-row"><span class="ec-num">+</span><input name="b13_extra" value="{{ item }}"><button type="button" class="ec-del">×</button></div>{% endfor %}
+    </div>
+    <template id="b13Tpl"><div class="ec-row"><span class="ec-num">+</span><input name="b13_extra" placeholder="Yangi band matni"><button type="button" class="ec-del">×</button></div></template>
+    <button type="button" class="btn btn-outline btn-sm" data-add="b13Tpl" data-target="b13Rows">+ Punkt qo‘shish</button>
+  </div>
+</div>
+
+<div class="ec-section">
+  <p class="ec-clause"><strong>14</strong> Xodim quyidagi mehnat majburiyatlarni bir marta qo‘pol ravishda buzganda, ish beruvchi o‘z xohishiga ko‘ra shartnomani bekor qilishi mumkin:</p>
+  <div class="hr-radio-stack">
+    <label class="hr-radio"><input type="radio" name="duty_mode" value="rules" {% if e4.duty_mode != 'custom' %}checked{% endif %}><span>Ichki mehnat tartibi qoidalariga muvofiq</span></label>
+    <label class="hr-radio"><input type="radio" name="duty_mode" value="custom" {% if e4.duty_mode == 'custom' %}checked{% endif %}><span>Mehnat majburiyatlarini ko‘rsatish</span></label>
+  </div>
+  <div data-show-if="duty_mode=custom" class="ec-checklist">
+    {% for code, text, ph, saved in e4_duties %}
+    <div class="ec-check-item">
+      <label class="hr-check"><input type="checkbox" name="b14_on_{{ code }}" {% if saved.on %}checked{% endif %}><span><strong>{{ code }})</strong> {{ text }}</span></label>
+      {% if ph %}
+      <div class="ec-check-detail"><input name="b14_text_{{ code }}" value="{{ saved.text }}" placeholder="{{ ph }}"><small class="hint">Maydon bo‘sh qolishi mumkin emas.</small></div>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <div class="ec-rows" id="b14Rows">
+      {% for item in e4.duty_extra %}<div class="ec-row"><span class="ec-num">+</span><input name="b14_extra" value="{{ item }}"><button type="button" class="ec-del">×</button></div>{% endfor %}
+    </div>
+    <template id="b14Tpl"><div class="ec-row"><span class="ec-num">+</span><input name="b14_extra" placeholder="Yangi band matni"><button type="button" class="ec-del">×</button></div></template>
+    <button type="button" class="btn btn-outline btn-sm" data-add="b14Tpl" data-target="b14Rows">+ Punkt qo‘shish</button>
+  </div>
+</div>
+
+<div class="ec-section">
+  <p class="ec-clause"><strong>15</strong> Ish beruvchi tomonidan xodimni mehnat shartnomasini bekor qilish to‘g‘risida ogohlantirish muddati</p>
+  <div class="ec-inline">
+    <select name="notice" data-other-text="noticeOther" data-other-value="бошқа">
+      {% for n in notice_terms %}<option value="{{ n }}" {% if e4.notice == n %}selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+    <input id="noticeOther" name="notice_other" value="{{ e4.notice_other }}" placeholder="Masalan, 2 oy oldin yoki 15 kun oldin" {% if e4.notice != 'бошқа' %}hidden{% endif %}>
+  </div>
+</div>
+
+<div class="ec-section">
+  <p class="ec-clause"><strong>16</strong> Mehnat shartnomasi bekor qilinganda xodimga to‘lanadigan ishdan bo‘shatish nafaqasini to‘lash holatlari va miqdorlari:</p>
+  <div class="hr-radio-row">
+    <label class="hr-radio"><input type="radio" name="sev_mode" value="no" {% if e4.sev_mode != 'yes' %}checked{% endif %}><span>To‘lanmaydi</span></label>
+    <label class="hr-radio"><input type="radio" name="sev_mode" value="yes" {% if e4.sev_mode == 'yes' %}checked{% endif %}><span>To‘lanadi</span></label>
+  </div>
+  <div data-show-if="sev_mode=yes" class="ec-checklist">
+    <p class="hint">To‘lash holatlarini tanlang:</p>
+    {% for code, text, saved in e4_sev %}
+    <div class="ec-check-item">
+      <label class="hr-check"><input type="checkbox" name="b16_on_{{ code }}" {% if saved.on %}checked{% endif %}><span>{{ text }}</span></label>
+      <div class="ec-check-detail"><input name="b16_text_{{ code }}" value="{{ saved.text }}" placeholder="miqdori" inputmode="numeric"><small class="hint">Maydon bo‘sh qolishi mumkin emas.</small></div>
+    </div>
+    {% endfor %}
+    <div class="ec-rows" id="b16Rows">
+      {% for item in e4.sev_extra %}<div class="ec-row"><span class="ec-num">+</span><input name="b16_extra" value="{{ item }}"><button type="button" class="ec-del">×</button></div>{% endfor %}
+    </div>
+    <template id="b16Tpl"><div class="ec-row"><span class="ec-num">+</span><input name="b16_extra" placeholder="Yangi band matni"><button type="button" class="ec-del">×</button></div></template>
+    <button type="button" class="btn btn-outline btn-sm" data-add="b16Tpl" data-target="b16Rows">+ Punkt qo‘shish</button>
+  </div>
+</div>
+
+<div class="ec-section">
+  <p class="ec-clause"><strong>17</strong> Mehnat shartnomasi bekor qilinganda xodimga to‘lanadigan kompensatsiya to‘lovlarini to‘lash holatlari va miqdorlari:</p>
+  <div class="hr-radio-row">
+    <label class="hr-radio"><input type="radio" name="comp_mode" value="no" {% if e4.comp_mode != 'yes' %}checked{% endif %}><span>To‘lanmaydi</span></label>
+    <label class="hr-radio"><input type="radio" name="comp_mode" value="yes" {% if e4.comp_mode == 'yes' %}checked{% endif %}><span>To‘lanadi</span></label>
+  </div>
+  <div data-show-if="comp_mode=yes" class="ec-checklist">
+    <p class="hint">To‘lash holatlarini tanlang:</p>
+    {% for code, text, saved in e4_comp %}
+    <div class="ec-check-item">
+      <label class="hr-check"><input type="checkbox" name="b17_on_{{ code }}" {% if saved.on %}checked{% endif %}><span>{{ text }}</span></label>
+      <div class="ec-check-detail"><input name="b17_text_{{ code }}" value="{{ saved.text }}" placeholder="miqdori" inputmode="numeric"><small class="hint">Maydon bo‘sh qolishi mumkin emas.</small></div>
+    </div>
+    {% endfor %}
+    <div class="ec-rows" id="b17Rows">
+      {% for item in e4.comp_extra %}<div class="ec-row"><span class="ec-num">+</span><input name="b17_extra" value="{{ item }}"><button type="button" class="ec-del">×</button></div>{% endfor %}
+    </div>
+    <template id="b17Tpl"><div class="ec-row"><span class="ec-num">+</span><input name="b17_extra" placeholder="Yangi band matni"><button type="button" class="ec-del">×</button></div></template>
+    <button type="button" class="btn btn-outline btn-sm" data-add="b17Tpl" data-target="b17Rows">+ Punkt qo‘shish</button>
+  </div>
+</div>
+
+<p class="ec-clause"><strong>18</strong> {{ extra_e4_18 }}</p>
+{% endwith %}

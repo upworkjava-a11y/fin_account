@@ -1,0 +1,42 @@
+<div class="ec-day-head">
+  <span>Kunlar</span><span>Ish vaqti</span><span>Tushlik tanaffusi</span><span>Davomiyligi</span><span></span>
+</div>
+<div class="ec-rows" id="dayRows" data-days='[{% for w in weekdays %}"{{ w }}"{% if not forloop.last %},{% endif %}{% endfor %}]'>
+  {% for row in days_view %}
+  <div class="ec-row ec-day">
+    <select name="day">
+      {% for w in weekdays %}<option value="{{ w }}" {% if row.day == w %}selected{% endif %}>{{ w }}</option>{% endfor %}
+    </select>
+    <span class="ec-time">
+      <select name="day_from">{% for tm in times %}<option value="{{ tm }}" {% if row.from == tm %}selected{% endif %}>{{ tm }}</option>{% endfor %}</select>
+      –
+      <select name="day_to">{% for tm in times %}<option value="{{ tm }}" {% if row.to == tm %}selected{% endif %}>{{ tm }}</option>{% endfor %}</select>
+    </span>
+    <span class="ec-time">
+      <select name="lunch_from">{% for tm in times %}<option value="{{ tm }}" {% if row.lunch_from == tm %}selected{% endif %}>{{ tm }}</option>{% endfor %}</select>
+      –
+      <select name="lunch_to">{% for tm in times %}<option value="{{ tm }}" {% if row.lunch_to == tm %}selected{% endif %}>{{ tm }}</option>{% endfor %}</select>
+    </span>
+    <span class="ec-day-hours">{{ row.h }} soat</span>
+    <button type="button" class="ec-del" title="O‘chirish">×</button>
+  </div>
+  {% endfor %}
+</div>
+<template id="dayTpl">
+  <div class="ec-row ec-day">
+    <select name="day">{% for w in weekdays %}<option value="{{ w }}">{{ w }}</option>{% endfor %}</select>
+    <span class="ec-time">
+      <select name="day_from">{% for tm in times %}<option value="{{ tm }}" {% if tm == '09:00' %}selected{% endif %}>{{ tm }}</option>{% endfor %}</select>
+      –
+      <select name="day_to">{% for tm in times %}<option value="{{ tm }}" {% if tm == '18:00' %}selected{% endif %}>{{ tm }}</option>{% endfor %}</select>
+    </span>
+    <span class="ec-time">
+      <select name="lunch_from">{% for tm in times %}<option value="{{ tm }}" {% if tm == '13:00' %}selected{% endif %}>{{ tm }}</option>{% endfor %}</select>
+      –
+      <select name="lunch_to">{% for tm in times %}<option value="{{ tm }}" {% if tm == '14:00' %}selected{% endif %}>{{ tm }}</option>{% endfor %}</select>
+    </span>
+    <span class="ec-day-hours"></span>
+    <button type="button" class="ec-del" title="O‘chirish">×</button>
+  </div>
+</template>
+<button type="button" class="btn btn-outline btn-sm" data-add="dayTpl" data-target="dayRows">+ Kun qo‘shish</button>

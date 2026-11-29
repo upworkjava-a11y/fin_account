@@ -5,16 +5,31 @@ from django.contrib import messages
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_safe
 
-from .classifier import CLASSIFIER_TITLES, E_CONTRACT_FORMS
-from .models import Department, Employee, HrOrder, LaborContract, Workplace, ensure_hr_seed
+from .access import guest_stop
+from .classifier import CLASSIFIER_TITLES
+from .contract_texts import COUNTRIES
+from .contracts import build_hire_order_blocks, contract_summary_blocks, org_profile
+from .doc_utils import add_document, create_employee_from_stored, salary_text
+from .models import (
+    Department,
+    Employee,
+    EmployeeDocument,
+    HireDraft,
+    HrOrder,
+    LaborContract,
+    Workplace,
+    ensure_hr_seed,
+)
 from .services import (
+    as_pk,
     format_date,
     is_cyrillic_name,
     parse_date,
     parse_money,
     parse_stavka,
+    validate_foreign_personal,
     validate_uz_personal,
 )
 
@@ -30,10 +45,23 @@ def _hire_store(request, workplace_id, payload):
     data[str(workplace_id)] = payload
     request.session[HIRE_SESSION_KEY] = data
     request.session.modified = True
+    # keep a database copy so the unfinished hiring survives logout / session expiry
+    if Workplace.objects.filter(pk=workplace_id).exists():
+        HireDraft.objects.update_or_create(workplace_id=workplace_id, defaults={'candidate': payload})
 
 
 def _hire_get(request, workplace_id):
-    return (request.session.get(HIRE_SESSION_KEY) or {}).get(str(workplace_id))
+    stored = (request.session.get(HIRE_SESSION_KEY) or {}).get(str(workplace_id))
+    if stored:
+        return stored
+    draft = HireDraft.objects.filter(workplace_id=workplace_id).first()
+    if draft and draft.candidate:
+        data = request.session.get(HIRE_SESSION_KEY) or {}
+        data[str(workplace_id)] = draft.candidate
+        request.session[HIRE_SESSION_KEY] = data
+        request.session.modified = True
+        return draft.candidate
+    return None
 
 
 def _hire_clear(request, workplace_id):
@@ -41,15 +69,17 @@ def _hire_clear(request, workplace_id):
     data.pop(str(workplace_id), None)
     request.session[HIRE_SESSION_KEY] = data
     request.session.modified = True
+    HireDraft.objects.filter(workplace_id=workplace_id).delete()
 
 
+@require_safe
 def personnel_card(request):
     _seed(request)
     departments = list(Department.objects.all())
     dept_id = request.GET.get('dept')
     selected = None
     if dept_id:
-        selected = Department.objects.filter(pk=dept_id).first()
+        selected = Department.objects.filter(pk=as_pk(dept_id)).first()
     if selected is None:
         with_seats = (
             Department.objects.filter(workplaces__isnull=False)
@@ -66,7 +96,7 @@ def personnel_card(request):
     if selected:
         workplaces = (
             Workplace.objects.filter(department=selected)
-            .select_related('employee')
+            .prefetch_related('staff')
             .order_by('status', 'id')
         )
 
@@ -78,22 +108,40 @@ def personnel_card(request):
     q_dept = (request.GET.get('filter_dept') or '').strip()
 
     if any([q_pinfl, q_first, q_last, q_middle, q_position, q_dept]):
-        qs = Workplace.objects.select_related('employee', 'department')
-        if q_dept:
-            qs = qs.filter(department_id=q_dept)
+        # The search covers all departments; the department filter only narrows it.
+        qs = Workplace.objects.select_related('department').prefetch_related('staff')
+        dept_pk = as_pk(q_dept)
+        if dept_pk:
+            qs = qs.filter(department_id=dept_pk)
         if q_position:
             qs = qs.filter(Q(title_uz__icontains=q_position) | Q(classifier_title__icontains=q_position))
+        person = {}
         if q_pinfl:
-            qs = qs.filter(employee__pinfl__icontains=q_pinfl)
+            person['staff__pinfl__icontains'] = q_pinfl
         if q_first:
-            qs = qs.filter(employee__first_name__icontains=q_first)
+            person['staff__first_name__icontains'] = q_first
         if q_last:
-            qs = qs.filter(employee__last_name__icontains=q_last)
+            person['staff__last_name__icontains'] = q_last
         if q_middle:
-            qs = qs.filter(employee__middle_name__icontains=q_middle)
+            person['staff__middle_name__icontains'] = q_middle
+        if person:
+            # one filter() call keeps all conditions on the same related employee row
+            qs = qs.filter(staff__status=Employee.STATUS_ACTIVE, **person).distinct()
         workplaces = qs.order_by('department_id', 'id')
-        if q_dept:
-            selected = Department.objects.filter(pk=q_dept).first() or selected
+        if dept_pk:
+            selected = Department.objects.filter(pk=dept_pk).first() or selected
+
+    dismissed = Employee.objects.none()
+    if selected and not any([q_pinfl, q_first, q_last, q_middle, q_position]):
+        dismissed = (
+            Employee.objects.filter(
+                workplace__department=selected,
+                status=Employee.STATUS_DISMISSED,
+                dismissed_at__year=date.today().year,
+            )
+            .select_related('workplace')
+            .order_by('-dismissed_at')
+        )
 
     positions = (
         Workplace.objects.order_by('title_uz')
@@ -108,6 +156,7 @@ def personnel_card(request):
             'departments': departments,
             'selected_dept': selected,
             'workplaces': workplaces,
+            'dismissed': dismissed,
             'positions': positions,
             'filters': {
                 'pinfl': q_pinfl,
@@ -157,7 +206,7 @@ def department_form(request, pk=None):
             errors.append("Bo‘lim nomini rus tilida kiriting.")
         parent = Department.objects.filter(is_none=True).first()
         if form['parent_id'] not in ('', 'none'):
-            chosen = Department.objects.filter(pk=form['parent_id']).first()
+            chosen = Department.objects.filter(pk=as_pk(form['parent_id'])).first()
             if chosen and not chosen.is_none:
                 parent = chosen
         if not errors:
@@ -217,7 +266,7 @@ def workplace_create(request):
         form['salary_staff'] = request.POST.get('salary_staff') == 'on'
         form['count'] = request.POST.get('count') or '1'
 
-        dept = Department.objects.filter(pk=form['department_id']).first()
+        dept = Department.objects.filter(pk=as_pk(form['department_id'])).first()
         if not dept:
             errors.append("Bo‘linmani tanlang.")
         if not form['classifier_title']:
@@ -270,8 +319,92 @@ def workplace_create(request):
             'form': form,
             'errors': errors,
             'classifier_titles': CLASSIFIER_TITLES,
+            'workplace': None,
             'frac_options_0': frac_options_0,
             'frac_options_1': frac_options_1,
+            'hr_mode': 'cards',
+        },
+    )
+
+
+def _stavka_parts(value):
+    text = f'{value:.2f}'
+    whole, frac = text.split('.')
+    return whole, frac
+
+
+@require_http_methods(['GET', 'POST'])
+def workplace_edit(request, workplace_id):
+    """Edit one vacant seat. Occupied seats are changed from the employee card."""
+    _seed(request)
+    workplace = get_object_or_404(Workplace.objects.select_related('department'), pk=workplace_id)
+    if workplace.status != Workplace.STATUS_VACANT:
+        messages.error(request, "Band ish o‘rnini shu yerdan tahrirlash mumkin emas.")
+        return redirect(f"{reverse('hr_employees')}?dept={workplace.department_id}")
+
+    departments = Department.objects.all()
+    whole, frac = _stavka_parts(workplace.stavka)
+    errors = []
+    form = {
+        'department_id': str(workplace.department_id),
+        'classifier_title': workplace.classifier_title,
+        'title_uz': workplace.title_uz,
+        'stavka_whole': whole,
+        'stavka_frac': frac,
+        'salary_amount': '' if workplace.salary_amount is None else f'{workplace.salary_amount:.0f}',
+        'salary_staff': workplace.salary_mode == Workplace.SALARY_STAFF,
+        'count': '1',
+    }
+
+    if request.method == 'POST':
+        form['department_id'] = request.POST.get('department_id') or ''
+        form['classifier_title'] = (request.POST.get('classifier_title') or '').strip()
+        form['title_uz'] = (request.POST.get('title_uz') or '').strip()
+        form['stavka_whole'] = request.POST.get('stavka_whole') or '0'
+        form['stavka_frac'] = request.POST.get('stavka_frac') or '00'
+        form['salary_amount'] = request.POST.get('salary_amount') or ''
+        form['salary_staff'] = request.POST.get('salary_staff') == 'on'
+
+        dept = Department.objects.filter(pk=as_pk(form['department_id'])).first()
+        if not dept:
+            errors.append("Bo‘linmani tanlang.")
+        if not form['classifier_title']:
+            errors.append('Lavozim / kasb nomi majburiy.')
+        if not form['title_uz']:
+            errors.append('Lavozimning to‘liq nomi majburiy.')
+        stavka = parse_stavka(form['stavka_whole'], form['stavka_frac'])
+        if stavka is None:
+            errors.append('Stavka qiymati noto‘g‘ri.')
+        salary_amount = None
+        if form['salary_staff'] and form['salary_amount'].strip():
+            errors.append('Oklad va shtat jadvali birga tanlanmaydi.')
+        if not form['salary_staff']:
+            salary_amount = parse_money(form['salary_amount'])
+            if salary_amount is None:
+                errors.append('Oklad summasini kiriting yoki shtat jadvalini belgilang.')
+
+        if not errors:
+            workplace.department = dept
+            workplace.classifier_title = form['classifier_title']
+            workplace.title_uz = form['title_uz']
+            workplace.stavka = stavka
+            workplace.salary_mode = Workplace.SALARY_STAFF if form['salary_staff'] else Workplace.SALARY_AMOUNT
+            workplace.salary_amount = None if form['salary_staff'] else salary_amount
+            workplace.save()
+            messages.success(request, "Ish o‘rni yangilandi.")
+            return redirect(f"{reverse('hr_employees')}?dept={dept.pk}")
+
+    return render(
+        request,
+        'hr/workplace_form.html',
+        {
+            'departments': departments,
+            'workplace': workplace,
+            'form': form,
+            'errors': errors,
+            'classifier_titles': CLASSIFIER_TITLES,
+            'frac_options_0': [f'{i:02d}' for i in range(0, 100)],
+            'frac_options_1': [f'{i:02d}' for i in range(0, 51)],
             'hr_mode': 'cards',
         },
     )
@@ -296,6 +429,10 @@ def hire_start(request, workplace_id):
         'middle_name': stored.get('middle_name', ''),
         'birth_date': stored.get('birth_date', ''),
         'gender': stored.get('gender', ''),
+        'foreign_status': stored.get('foreign_status', Employee.FOREIGN_STATELESS),
+        'country': stored.get('country', ''),
+        'phone': stored.get('phone', ''),
+        'address': stored.get('address', ''),
         'hire_mode': stored.get('hire_mode', LaborContract.MODE_PAPER),
     }
     errors = []
@@ -307,17 +444,20 @@ def hire_start(request, workplace_id):
                 form[key] = request.POST.get('hire_mode') or LaborContract.MODE_PAPER
             elif key == 'citizenship':
                 form[key] = request.POST.get('citizenship') or Employee.CITIZEN_UZ
+            elif key == 'foreign_status':
+                form[key] = request.POST.get(key) or Employee.FOREIGN_STATELESS
             else:
                 form[key] = (request.POST.get(key) or '').strip()
         form['passport_series'] = form['passport_series'].upper()
 
         if form['citizenship'] == Employee.CITIZEN_FOREIGN:
-            foreign_blocked = True
-            errors.append("Chet el fuqarolari uchun rasmiylashtirish keyingi bosqichda qo‘shiladi.")
+            errors.extend(validate_foreign_personal(form))
         else:
+            form['foreign_status'] = ''
+            form['country'] = ''
             errors.extend(validate_uz_personal(form))
-            if form['hire_mode'] not in (LaborContract.MODE_PAPER, LaborContract.MODE_ELECTRONIC):
-                errors.append('Rasmiylashtirish usulini tanlang.')
+        if form['hire_mode'] not in (LaborContract.MODE_PAPER, LaborContract.MODE_ELECTRONIC):
+            errors.append('Rasmiylashtirish usulini tanlang.')
 
         if not errors:
             payload = dict(form)
@@ -335,6 +475,8 @@ def hire_start(request, workplace_id):
             'form': form,
             'errors': errors,
             'foreign_blocked': foreign_blocked,
+            'foreign_choices': Employee.FOREIGN_CHOICES,
+        'countries': COUNTRIES,
             'hr_mode': 'cards',
             'show_privacy_modal': False,
         },
@@ -413,20 +555,11 @@ def hire_contract(request, workplace_id):
             errors.append('Buyruq sanasi mehnat shartnomasi tuzilgan sanadan oldin bo‘lishi mumkin emas.')
 
         if not errors:
-            employee = Employee.objects.create(
-                workplace=workplace,
-                citizenship=stored['citizenship'],
-                passport_series=stored['passport_series'].upper(),
-                passport_number=stored['passport_number'],
-                pinfl=stored['pinfl'],
-                last_name=stored['last_name'],
-                first_name=stored['first_name'],
-                middle_name=stored.get('middle_name') or '',
-                birth_date=parse_date(stored.get('birth_date') or ''),
-                gender=stored['gender'],
-                hired_at=start_date,
-            )
-            LaborContract.objects.create(
+            blocked = guest_stop(request, reverse('hr_hire_contract', args=[workplace_id]))
+            if blocked:
+                return blocked
+            employee = create_employee_from_stored(workplace, stored, start_date)
+            contract = LaborContract.objects.create(
                 workplace=workplace,
                 employee=employee,
                 mode=LaborContract.MODE_PAPER,
@@ -452,8 +585,40 @@ def hire_contract(request, workplace_id):
                 status='Yuborilgan',
                 workplace=workplace,
             )
+            org = org_profile()
+            add_document(
+                employee,
+                EmployeeDocument.KIND_CONTRACT,
+                f'Mehnat shartnomasi № {contract.contract_number} (qog‘oz)',
+                contract_summary_blocks(org=org, contract=contract, employee=employee, workplace=workplace),
+                number=contract.contract_number,
+                doc_date=contract_date,
+                status='Imzolangan',
+            )
+            add_document(
+                employee,
+                EmployeeDocument.KIND_ORDER_HIRE,
+                f'Ishga qabul qilish buyrug‘i № {form["order_number"]}',
+                build_hire_order_blocks(
+                    org=org,
+                    number=form['order_number'],
+                    order_date=format_date(order_date),
+                    city='Toshkent shahri',
+                    employee=employee,
+                    workplace=workplace,
+                    contract_number=contract.contract_number,
+                    contract_date=format_date(contract_date),
+                    start_date=format_date(start_date),
+                    stavka=f'{stavka:.2f}',
+                    salary_text=salary_text(workplace),
+                    basis=f'mehnat shartnomasi № {contract.contract_number}',
+                ),
+                number=form['order_number'],
+                doc_date=order_date,
+                status='Imzolangan',
+            )
             _hire_clear(request, workplace_id)
-            messages.success(request, 'Xodim rasmiylashtirildi.')
+            messages.success(request, 'Xodim rasmiylashtirildi. Shartnoma va buyruq xodim hujjatlariga saqlandi.')
             return redirect(f"{reverse('hr_employees')}?dept={workplace.department_id}")
 
     candidate = f"{stored.get('last_name', '')} {stored.get('first_name', '')} {stored.get('middle_name', '')}".strip()
@@ -472,85 +637,11 @@ def hire_contract(request, workplace_id):
     )
 
 
-@require_http_methods(['GET', 'POST'])
-def hire_eform(request, workplace_id):
-    _seed(request)
-    workplace = get_object_or_404(Workplace.objects.select_related('department'), pk=workplace_id)
-    stored = _hire_get(request, workplace_id)
-    if not stored or stored.get('hire_mode') != LaborContract.MODE_ELECTRONIC:
-        return redirect('hr_hire', workplace_id=workplace_id)
-    if workplace.status != Workplace.STATUS_VACANT:
-        messages.error(request, "Bu ish o‘rni band.")
-        return redirect('hr_employees')
-
-    if request.method == 'POST':
-        try:
-            form_type = int(request.POST.get('form_type') or 0)
-        except ValueError:
-            form_type = 0
-        titles = dict(E_CONTRACT_FORMS)
-        if form_type not in titles:
-            messages.error(request, 'Shartnoma shaklini tanlang.')
-        else:
-            candidate = f"{stored.get('last_name', '')} {stored.get('first_name', '')} {stored.get('middle_name', '')}".strip()
-            today = date.today()
-            employee = Employee.objects.create(
-                workplace=workplace,
-                citizenship=stored['citizenship'],
-                passport_series=(stored.get('passport_series') or '').upper(),
-                passport_number=stored.get('passport_number') or '',
-                pinfl=stored.get('pinfl') or '',
-                last_name=stored['last_name'],
-                first_name=stored['first_name'],
-                middle_name=stored.get('middle_name') or '',
-                birth_date=parse_date(stored.get('birth_date') or ''),
-                gender=stored.get('gender') or '',
-                hired_at=today,
-            )
-            LaborContract.objects.create(
-                workplace=workplace,
-                employee=employee,
-                mode=LaborContract.MODE_ELECTRONIC,
-                form_type=form_type,
-                contract_type=LaborContract.TYPE_MAIN,
-                start_date=today,
-                stavka=workplace.stavka,
-                status='draft',
-            )
-            workplace.status = Workplace.STATUS_OCCUPIED
-            workplace.save(update_fields=['status'])
-            HrOrder.objects.create(
-                number=f'EL-{workplace.pk}-{form_type}',
-                date=today,
-                employee_name=candidate or employee.full_name,
-                order_type=f'Elektron shartnoma (shakl {form_type})',
-                status='Loyiha',
-                workplace=workplace,
-            )
-            _hire_clear(request, workplace_id)
-            messages.success(
-                request,
-                "Elektron shartnoma shakli tanlandi. my.mehnat.uz ga yuborish keyingi bosqichda ulanadi.",
-            )
-            return redirect(f"{reverse('hr_employees')}?dept={workplace.department_id}")
-
-    candidate = f"{stored.get('last_name', '')} {stored.get('first_name', '')} {stored.get('middle_name', '')}".strip()
-    return render(
-        request,
-        'hr/hire_eform.html',
-        {
-            'workplace': workplace,
-            'candidate': candidate,
-            'forms': E_CONTRACT_FORMS,
-            'hr_mode': 'cards',
-        },
-    )
-
-
+@require_safe
 def workplace_detail(request, workplace_id):
     _seed(request)
     workplace = get_object_or_404(
-        Workplace.objects.select_related('department', 'employee'),
+        Workplace.objects.select_related('department').prefetch_related('staff'),
         pk=workplace_id,
     )
     contracts = LaborContract.objects.filter(workplace=workplace).order_by('-created_at')
@@ -578,10 +669,11 @@ def workplace_delete(request, workplace_id):
     return redirect(f"{reverse('hr_employees')}?dept={dept_id}")
 
 
+@require_safe
 def payroll(request):
     _seed(request)
     employees = Employee.objects.select_related('workplace').filter(
-        workplace__status=Workplace.STATUS_OCCUPIED
+        workplace__status=Workplace.STATUS_OCCUPIED, status=Employee.STATUS_ACTIVE
     )
     rows = []
     for emp in employees:
@@ -596,10 +688,11 @@ def payroll(request):
     return render(request, 'hr/payroll.html', {'employees': rows, 'hr_mode': 'payroll'})
 
 
+@require_safe
 def pit_social(request):
     _seed(request)
     employees = Employee.objects.select_related('workplace').filter(
-        workplace__status=Workplace.STATUS_OCCUPIED
+        workplace__status=Workplace.STATUS_OCCUPIED, status=Employee.STATUS_ACTIVE
     )
     rows = [
         {
@@ -612,6 +705,7 @@ def pit_social(request):
     return render(request, 'hr/pit_social.html', {'employees': rows, 'hr_mode': 'payroll'})
 
 
+@require_safe
 def orders_archive(request):
     _seed(request)
     orders = [
@@ -625,3 +719,54 @@ def orders_archive(request):
         for o in HrOrder.objects.all()
     ]
     return render(request, 'hr/orders.html', {'orders': orders, 'hr_mode': 'orders'})
+
+
+def hire_lookup(request, workplace_id):
+    """"Qidirish" button of the foreign-citizen form: find a known person by PINFL / passport.
+
+    There is no external registry connected, so this searches people already stored in FinAccount
+    (current staff and the archive). Unknown people are entered by hand.
+    """
+    from django.http import JsonResponse
+
+    get_object_or_404(Workplace, pk=workplace_id)
+    pinfl = (request.GET.get('pinfl') or '').strip()
+    series = (request.GET.get('series') or '').strip().upper()
+    number = (request.GET.get('number') or '').strip()
+    if not pinfl and not number:
+        return JsonResponse({'found': False, 'error': 'JShShIR yoki pasport raqamini kiriting.'})
+    query = Q()
+    if pinfl:
+        query |= Q(pinfl=pinfl)
+    if number:
+        passport = Q(passport_number=number)
+        if series:
+            passport &= Q(passport_series__iexact=series)
+        query |= passport
+    person = Employee.objects.filter(query).order_by('-id').first()
+    if not person:
+        return JsonResponse({'found': False, 'error': 'Ma’lumot topilmadi. Xodim ma’lumotlarini qo‘lda kiriting.'})
+    return JsonResponse({
+        'found': True,
+        'last_name': person.last_name,
+        'first_name': person.first_name,
+        'middle_name': person.middle_name,
+        'birth_date': person.birth_date.strftime('%d.%m.%Y') if person.birth_date else '',
+        'gender': person.gender,
+        'gender_label': person.get_gender_display() if person.gender else '',
+        'pinfl': person.pinfl,
+        'country': person.country,
+    })
+
+
+@require_http_methods(['POST'])
+def hire_discard(request, workplace_id):
+    """Throw away a saved unfinished hiring (candidate data + contract draft)."""
+    workplace = get_object_or_404(Workplace, pk=workplace_id)
+    _hire_clear(request, workplace_id)
+    ec = request.session.get('hr_ec') or {}
+    if ec.pop(str(workplace_id), None) is not None:
+        request.session['hr_ec'] = ec
+        request.session.modified = True
+    messages.success(request, 'Qoralama o‘chirildi.')
+    return redirect(f"{reverse('hr_employees')}?dept={workplace.department_id}")

@@ -1,0 +1,21 @@
+<div class="ec-clauses">
+  <p class="ec-clause"><strong>13</strong> {{ extra_e2_13 }}</p>
+
+  <p class="ec-clause"><strong>14</strong> Ish beruvchi (yoki uning mas’ul vakili) xodimga axborot-telekommunikatsiya tarmoqlari, shu jumladan Internet jahon axborot tarmog‘i orqali:</p>
+  <div class="form-group"><input name="comm_channel" value="{{ d.comm_channel }}" placeholder="Masalan: Telegram, e-mail, korporativ portal" required></div>
+  <p class="ec-clause">vazifalarni (topshiriqlarni) yuboradi.</p>
+
+  <p class="ec-clause"><strong>15</strong> Xodim mehnat vazifalari (topshiriqlari)ni bajarilganligi to‘g‘risidagi ma’lumotlarni:</p>
+  <div class="form-group"><input name="report_channel" value="{{ d.report_channel }}" placeholder="Qaysi kanal orqali" required></div>
+  <p class="ec-clause">orqali ish beruvchiga (yoki uning mas’ul vakiliga):</p>
+  <div class="form-group"><input name="report_time" value="{{ d.report_time }}" placeholder="Kun, hafta yoki oyning sanasi yoki aniq vaqti ko‘rsatiladi" required></div>
+  <p class="ec-clause">taqdim etadi.</p>
+
+  <p class="ec-clause"><strong>16</strong> Mehnat shartnomasi kuchga kirganidan so‘ng ish beruvchi tomonidan xodimga mehnat vazifalarini bajarishi uchun kerak bo‘ladigan quyidagi asbob-uskunalar va (yoki) tashkiliy texnika bilan ta’minlanadi:</p>
+  <div class="form-group"><input name="equipment" value="{{ d.equipment }}" placeholder="Asbob-uskunalar ro‘yxati" required></div>
+
+  {% for item in extra_e2_tail %}
+  <p class="ec-clause"><strong>{{ forloop.counter|add:16 }}</strong> {{ item }}</p>
+  {% endfor %}
+</div>
+{% include 'hr/econtract/_extra_items.html' %}

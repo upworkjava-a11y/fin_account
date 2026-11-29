@@ -1,8 +1,9 @@
-{% extends 'base_app.html' %}
+﻿{% extends 'base_app.html' %}
 {% block title %}{{ t.hr_orders }} — {{ t.brand }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t.hr_orders }}</h1>
 <p class="page-sub">my.mehnat.uz · PDF · QR</p>
+{% include 'hr/_hr_mode_tabs.html' %}
 <div class="panel-card" style="padding:0;overflow:auto">
   <table class="data-table">
     <thead>
