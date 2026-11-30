@@ -141,6 +141,17 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 SESSION_GUEST_KEY = 'is_guest'
 SESSION_PROFILE_KEY = 'profile'
 SESSION_ERI_KEY = 'eri_authenticated'
+SESSION_ADMIN_KEY = 'is_admin'
+
+# Developer / admin sign-in (accounts/admin_login.py). The account has no restrictions
+# inside /app/. Credentials live in .env only: a login and a Django password hash
+# (generate it with ``python manage.py make_admin_hash``). When either value is empty,
+# admin sign-in is switched off.
+ADMIN_LOGIN = os.environ.get('FINACCOUNT_ADMIN_LOGIN', '').strip()
+ADMIN_PASSWORD_HASH = os.environ.get('FINACCOUNT_ADMIN_PASSWORD_HASH', '').strip()
+ADMIN_SESSION_SECONDS = 8 * 60 * 60
+ADMIN_LOGIN_MAX_FAILS = 5
+ADMIN_LOGIN_LOCK_SECONDS = 15 * 60
 
 # E-IMZO. Localhost API keys are the public keys from the E-IMZO integration guide.
 # A production domain needs its own key from the E-IMZO operator.

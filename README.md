@@ -18,6 +18,22 @@ Open http://127.0.0.1:8000/
 
 Use `config.settings_pa` on the server. Copy `.env.example` to `.env` and set a real `SECRET_KEY`. Then migrate, `collectstatic`, point the Web app WSGI file at this project, map `/static/` to `staticfiles`, and Reload.
 
+## Admin / developer sign-in
+
+The landing page has an **Admin sifatida kirish** button (`/admin-login/`). The admin account opens every
+module with no restrictions (nothing is blocked the way it is for guests) and uses the normal user UI.
+
+Credentials are read from `.env` and are never stored in the repository:
+
+```
+FINACCOUNT_ADMIN_LOGIN=...
+FINACCOUNT_ADMIN_PASSWORD_HASH=...
+```
+
+Create or change them with `python manage.py make_admin_hash` (it asks for the password, hidden, and prints both
+lines). On PythonAnywhere add the same two lines to the server's `.env` and reload. If either value is empty the
+admin sign-in is off. After 5 wrong attempts an address is locked for 15 minutes, and an admin session lasts 8 hours.
+
 ## Modules in sidebar
 
 1. **Tashkilot ma’lumotlari** — asosiy ma’lumotlar, hujjatlar, bank hisoblari, Telegram

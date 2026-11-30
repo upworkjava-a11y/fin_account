@@ -24,7 +24,14 @@ def register(request):
     return render(request, 'accounts/register.html')
 
 
+def _drop_admin(request):
+    """Leaving admin mode by taking another entry must not keep admin rights."""
+    if request.session.pop(settings.SESSION_ADMIN_KEY, None):
+        request.session.set_expiry(None)
+
+
 def guest_enter(request):
+    _drop_admin(request)
     request.session[settings.SESSION_GUEST_KEY] = True
     request.session[settings.SESSION_PROFILE_KEY] = {
         'reg_date': '—',
@@ -39,14 +46,18 @@ def guest_enter(request):
 
 
 def guest_exit(request):
+    was_admin = bool(request.session.get(settings.SESSION_ADMIN_KEY))
     for key in (
         settings.SESSION_GUEST_KEY,
         settings.SESSION_PROFILE_KEY,
         settings.SESSION_ERI_KEY,
+        settings.SESSION_ADMIN_KEY,
         'eri_challenge',
         'eri_challenge_at',
     ):
         request.session.pop(key, None)
+    if was_admin:
+        request.session.set_expiry(None)  # drop the admin-only session lifetime
     return redirect('home')
 
 
@@ -91,6 +102,7 @@ def eri_verify(request):
         return JsonResponse({'ok': False, 'error': exc.code}, status=400)
     request.session.pop('eri_challenge', None)
     request.session.pop('eri_challenge_at', None)
+    _drop_admin(request)
     request.session[settings.SESSION_GUEST_KEY] = False
     request.session[settings.SESSION_ERI_KEY] = True
     company = info['cn'] or info['stir'] or 'ERI'

@@ -29,6 +29,7 @@ def site_context(request):
 
     is_guest = bool(request.session.get(settings.SESSION_GUEST_KEY))
     is_eri = bool(request.session.get(settings.SESSION_ERI_KEY))
+    is_admin = bool(request.session.get(settings.SESSION_ADMIN_KEY))
     profile = request.session.get(settings.SESSION_PROFILE_KEY) or {
         'reg_date': '08.10.2026',
         'tariff': 'Standart',
@@ -127,6 +128,7 @@ def site_context(request):
         'languages': settings.LANGUAGES,
         'is_guest': is_guest,
         'is_eri': is_eri,
+        'is_admin': is_admin,
         'profile': profile,
         'sidebar_modules': sidebar,
         'module_tabs': module_tabs,

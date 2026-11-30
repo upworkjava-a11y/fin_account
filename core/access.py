@@ -2,9 +2,10 @@
 
 Module pages show company data, so only two session states may open them:
 - ERI sign-in (``eri_authenticated``), or
-- guest mode (``is_guest``), which is the demo profile from ``/guest/``.
+- guest mode (``is_guest``), which is the demo profile from ``/guest/``, or
+- the developer/admin sign-in (``is_admin``) from ``/admin-login/``.
 
-Anyone else (no session flags) is sent to the landing page, where both
+Anyone else (no session flags) is sent to the landing page, where the
 entries are offered.
 """
 
@@ -17,7 +18,11 @@ APP_PREFIX = '/app/'
 
 def has_app_access(request) -> bool:
     session = request.session
-    return bool(session.get(settings.SESSION_ERI_KEY) or session.get(settings.SESSION_GUEST_KEY))
+    return bool(
+        session.get(settings.SESSION_ERI_KEY)
+        or session.get(settings.SESSION_GUEST_KEY)
+        or session.get(settings.SESSION_ADMIN_KEY)
+    )
 
 
 class AppAccessMiddleware(MiddlewareMixin):

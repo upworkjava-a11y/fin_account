@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from core.testing import eri_client, guest_client
 
+from . import contract_texts as T
 from .contracts import STEP_KEYS
 from .models import Department, Employee, HireDraft, Workplace, ensure_hr_seed
 from .tests import UZ_PERSON, step_post, today
@@ -48,12 +49,19 @@ class GuestRestrictionTests(TestCase):
 
         resp = guest_client().post(reverse('hr_employee_card', args=[emp.id]), {
             'action': 'dismiss', 'dismiss_date': today(), 'order_number': 'BY-950',
-            'order_date': today(), 'reason': 'Boshqa',
+            'order_date': today(), 'reason': T.DISMISSAL_REASONS[0],
         })
 
         self.assertEqual(resp.status_code, 302)
         emp.refresh_from_db()
         self.assertTrue(emp.is_active)
+        # control: the same request from a registered user does dismiss, so only the guest block stopped it
+        eri_client().post(reverse('hr_employee_card', args=[emp.id]), {
+            'action': 'dismiss', 'dismiss_date': today(), 'order_number': 'BY-951',
+            'order_date': today(), 'reason': T.DISMISSAL_REASONS[0],
+        })
+        emp.refresh_from_db()
+        self.assertFalse(emp.is_active)
 
 
 class TranslationTests(TestCase):

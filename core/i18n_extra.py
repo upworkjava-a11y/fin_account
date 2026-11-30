@@ -39,6 +39,16 @@ UZ_EXTRA = {
     'tax_pick_hint': 'Yilni tanlang va tugmani bosing:',
     'tax_q1': '1-chorak',
     'tax_march': 'Mart',
+    # admin / developer sign-in
+    'admin_enter': 'Admin sifatida kirish',
+    'admin_title': 'Admin kirish',
+    'admin_hint': 'Dasturchi hisobi: barcha bo‘limlar cheklovsiz ochiladi.',
+    'admin_login_label': 'Login',
+    'admin_password_label': 'Parol',
+    'admin_submit': 'Kirish',
+    'admin_err_bad': 'Login yoki parol noto‘g‘ri.',
+    'admin_err_locked': 'Urinishlar juda ko‘p. 15 daqiqadan keyin qayta urinib ko‘ring.',
+    'admin_err_off': 'Admin orqali kirish sozlanmagan.',
 }
 
 RU_EXTRA = {
@@ -126,6 +136,16 @@ RU_EXTRA = {
     'tax_pick_hint': 'Выберите год и нажмите:',
     'tax_q1': '1-квартал',
     'tax_march': 'Март',
+    # admin / developer sign-in
+    'admin_enter': 'Войти как админ',
+    'admin_title': 'Вход администратора',
+    'admin_hint': 'Аккаунт разработчика: все разделы открыты без ограничений.',
+    'admin_login_label': 'Логин',
+    'admin_password_label': 'Пароль',
+    'admin_submit': 'Войти',
+    'admin_err_bad': 'Неверный логин или пароль.',
+    'admin_err_locked': 'Слишком много попыток. Повторите через 15 минут.',
+    'admin_err_off': 'Вход администратора не настроен.',
 }
 
 EN_EXTRA = {
@@ -213,4 +233,14 @@ EN_EXTRA = {
     'tax_pick_hint': 'Choose a year and press:',
     'tax_q1': 'Q1',
     'tax_march': 'March',
+    # admin / developer sign-in
+    'admin_enter': 'Sign in as admin',
+    'admin_title': 'Admin sign-in',
+    'admin_hint': 'Developer account: every section opens with no restrictions.',
+    'admin_login_label': 'Login',
+    'admin_password_label': 'Password',
+    'admin_submit': 'Sign in',
+    'admin_err_bad': 'Wrong login or password.',
+    'admin_err_locked': 'Too many attempts. Try again in 15 minutes.',
+    'admin_err_off': 'Admin sign-in is not configured.',
 }
