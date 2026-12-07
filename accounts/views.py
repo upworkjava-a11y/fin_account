@@ -128,4 +128,9 @@ def eri_verify(request):
 
 
 def app_dashboard(request):
-    return render(request, 'accounts/dashboard.html')
+    from core.i18n_labels import get_labels, resolve_lang
+
+    from .dashboard_data import build
+
+    lang = resolve_lang(request)
+    return render(request, 'accounts/dashboard.html', {'db': build(get_labels(lang), lang)})

@@ -3,30 +3,159 @@
 {% block title %}{{ t.dashboard }} — {{ t.brand }}{% endblock %}
 
 {% block content %}
-<h1 class="page-title">{{ t.dashboard }}</h1>
-<p class="page-sub">Korxona faoliyatining umumiy ko‘rsatkichlari</p>
-
-<div class="metric-grid">
-  <div class="metric-card"><span>Sof foyda</span><strong>125.4M</strong><em>+12.5%</em></div>
-  <div class="metric-card"><span>Daromadlar</span><strong>853.2M</strong><em>+8.7%</em></div>
-  <div class="metric-card"><span>Xarajatlar</span><strong>727.7M</strong><em>+6.3%</em></div>
-  <div class="metric-card"><span>Soliq majburiyatlari</span><strong>98.4M</strong><em style="color:var(--fa-danger)">-3.2%</em></div>
-  <div class="metric-card"><span>Bank qoldig‘i</span><strong>312.5M</strong><em>+9.1%</em></div>
-</div>
-
-<div class="chart-row">
-  <div class="chart-box">
-    <h3>Daromad va xarajatlar dinamikasi</h3>
-    <div class="fake-chart"></div>
+<header class="db-head">
+  <div>
+    <p class="db-date">{% icon 'calendar' %}<span>{{ db.today|date:"d.m.Y" }}</span></p>
+    <h1 class="page-title">{{ db.hello }}, {{ profile.company }}</h1>
+    <p class="page-sub">{{ t.db_sub }}</p>
   </div>
-  <div class="chart-box">
-    <h3>Xarajatlar tarkibi</h3>
-    <div class="fake-chart"></div>
-  </div>
-</div>
+  <a class="db-ehf-card" href="{% url 'ehf_incoming' %}?tab=wait_self">
+    <span class="db-ehf-ico">{% icon 'file-pen' %}</span>
+    <span class="db-ehf-text">
+      <small>{{ t.db_ehf_wait }}</small>
+      <strong>{{ db.ehf_waiting }} <em>{{ t.db_ehf_wait_sub }}</em></strong>
+    </span>
+    <span class="db-ehf-go">{{ t.db_open }}{% icon 'arrow-right' %}</span>
+  </a>
+</header>
 
-<div class="chart-row">
-  <div class="chart-box"><h3>Bank aylanmalari</h3><div class="fake-chart"></div></div>
-  <div class="chart-box"><h3>Debitor / kreditor</h3><div class="fake-chart"></div></div>
-</div>
+<section class="db-kpis">
+  {% for k in db.kpis %}
+  <article class="db-kpi">
+    <div class="db-kpi-top">
+      <span class="db-kpi-ico tone-{{ k.tone }}">{% icon k.icon %}</span>
+      <span class="db-delta {% if k.positive %}good{% else %}bad{% endif %}">{% if k.up %}{% icon 'trending-up' %}{% else %}{% icon 'trending-down' %}{% endif %}{{ k.delta }}%</span>
+    </div>
+    <span class="db-kpi-label">{{ k.label }}</span>
+    <strong class="db-kpi-value">{{ k.value }} <small>{{ k.unit }}</small></strong>
+    <div class="db-kpi-foot">
+      <span>{{ t.db_vs_last }}</span>
+      <svg class="db-spark tone-{{ k.tone }}" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ k.spark }}"/></svg>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+
+<section class="db-grid">
+  <article class="panel-card db-chart db-span-2">
+    <div class="db-card-head">
+      <div><h2>{{ t.db_rev_exp }}</h2><p>{{ t.db_rev_exp_sub }}</p></div>
+      <div class="db-legend">
+        <span><i class="sw sw-a"></i>{{ t.db_revenue }}</span>
+        <span><i class="sw sw-b"></i>{{ t.db_expenses }}</span>
+      </div>
+    </div>
+    {% with c=db.bars %}
+    <svg class="db-svg" viewBox="0 0 {{ c.width }} {{ c.height }}" role="img" aria-label="{{ t.db_rev_exp }}">
+      {% for g in c.grid %}
+        <line class="grid" x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ g.y }}" y2="{{ g.y }}"/>
+        <text class="axis" x="{{ c.left|add:'-8' }}" y="{{ g.y }}" text-anchor="end" dominant-baseline="middle">{{ g.label }}</text>
+      {% endfor %}
+      {% for g in c.groups %}
+        <g class="bar-group">
+          <rect class="bar-a" x="{{ g.a_x }}" y="{{ g.a_y }}" width="{{ c.bar_w }}" height="{{ g.a_h }}" rx="3"><title>{{ g.label }} · {{ t.db_revenue }}: {{ g.a }}</title></rect>
+          <rect class="bar-b" x="{{ g.b_x }}" y="{{ g.b_y }}" width="{{ c.bar_w }}" height="{{ g.b_h }}" rx="3"><title>{{ g.label }} · {{ t.db_expenses }}: {{ g.b }}</title></rect>
+          <text class="axis" x="{{ g.x_label }}" y="{{ c.label_y }}" text-anchor="middle">{{ g.label }}</text>
+        </g>
+      {% endfor %}
+    </svg>
+    {% endwith %}
+  </article>
+
+  <article class="panel-card db-donut-card">
+    <div class="db-card-head"><div><h2>{{ t.db_structure }}</h2><p>{{ t.db_structure_sub }}</p></div></div>
+    <div class="db-donut">
+      <svg viewBox="0 0 140 140" aria-hidden="true">
+        <circle cx="70" cy="70" r="{{ db.donut.radius }}" class="donut-track"/>
+        {% for s in db.donut.segments %}
+          <circle cx="70" cy="70" r="{{ db.donut.radius }}" class="donut-seg" style="stroke: {{ s.color }}" stroke-dasharray="{{ s.dash }}" stroke-dashoffset="{{ s.offset }}"/>
+        {% endfor %}
+      </svg>
+      <div class="db-donut-center"><strong>{{ db.kpis.2.value }}</strong><small>{{ t.db_mln }}</small></div>
+    </div>
+    <ul class="db-donut-legend">
+      {% for s in db.donut.segments %}
+        <li><i class="sw" style="background: {{ s.color }}"></i><span>{{ s.label }}</span><strong>{{ s.share }}%</strong></li>
+      {% endfor %}
+    </ul>
+  </article>
+
+  <article class="panel-card db-chart db-span-2">
+    <div class="db-card-head">
+      <div><h2>{{ t.db_cash_flow }}</h2><p>{{ t.db_rev_exp_sub }}</p></div>
+      <div class="db-legend">
+        <span><i class="sw sw-a"></i>{{ t.db_inflow }}</span>
+        <span><i class="sw sw-c"></i>{{ t.db_outflow }}</span>
+      </div>
+    </div>
+    {% with c=db.lines %}
+    <svg class="db-svg" viewBox="0 0 {{ c.width }} {{ c.height }}" role="img" aria-label="{{ t.db_cash_flow }}">
+      <defs>
+        <linearGradient id="dbArea" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stop-color="var(--fa-primary-500)" stop-opacity="0.18"/>
+          <stop offset="100%" stop-color="var(--fa-primary-500)" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      {% for g in c.grid %}
+        <line class="grid" x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ g.y }}" y2="{{ g.y }}"/>
+        <text class="axis" x="{{ c.left|add:'-8' }}" y="{{ g.y }}" text-anchor="end" dominant-baseline="middle">{{ g.label }}</text>
+      {% endfor %}
+      <polygon points="{{ c.area_a }}" fill="url(#dbArea)"/>
+      <polyline class="line-a" points="{{ c.line_a }}"/>
+      <polyline class="line-b" points="{{ c.line_b }}"/>
+      <circle class="dot-a" cx="{{ c.last_a.x }}" cy="{{ c.last_a.y }}" r="4"/>
+      <circle class="dot-b" cx="{{ c.last_b.x }}" cy="{{ c.last_b.y }}" r="4"/>
+      {% for l in c.labels %}<text class="axis" x="{{ l.x }}" y="{{ c.label_y }}" text-anchor="middle">{{ l.text }}</text>{% endfor %}
+    </svg>
+    {% endwith %}
+  </article>
+
+  <article class="panel-card db-deadlines">
+    <div class="db-card-head"><div><h2>{{ t.db_deadlines }}</h2></div><span class="db-head-ico">{% icon 'clock' %}</span></div>
+    <ul>
+      {% for d in db.deadlines %}
+        <li>
+          <span class="db-dl-date level-{{ d.level }}">{{ d.date|slice:":5" }}</span>
+          <span class="db-dl-text"><strong>{{ d.label }}</strong><small>{{ d.date }}</small></span>
+          <span class="badge {% if d.level == 'danger' %}bad{% elif d.level == 'warning' %}warn{% else %}muted{% endif %}">{% if d.left == 0 %}{{ t.db_today }}{% else %}{{ d.left }} {{ t.db_days_left }}{% endif %}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </article>
+
+  <article class="panel-card db-shortcuts">
+    <div class="db-card-head"><div><h2>{{ t.db_shortcuts }}</h2></div></div>
+    <div class="db-sc-grid">
+      <a href="{% url 'ehf_create' %}"><span class="db-sc-ico tone-primary">{% icon 'file-text' %}</span>{{ t.db_sc_invoice }}</a>
+      <a href="{% url 'pay_create' %}"><span class="db-sc-ico tone-success">{% icon 'send-horizontal' %}</span>{{ t.db_sc_payment }}</a>
+      <a href="{% url 'hr_employees' %}"><span class="db-sc-ico tone-info">{% icon 'users' %}</span>{{ t.db_sc_hire }}</a>
+      <a href="{% url 'ehf_excel' %}"><span class="db-sc-ico tone-warning">{% icon 'file-spreadsheet' %}</span>{{ t.db_sc_excel }}</a>
+    </div>
+  </article>
+
+  <article class="panel-card db-rp">
+    <div class="db-card-head"><div><h2>{{ t.db_receivables }}</h2><p>{{ t.db_mln }}</p></div></div>
+    <div class="db-rp-row">
+      <div class="db-rp-label"><span>{{ t.db_receivable }}</span><strong>{{ db.rp.receivable }}</strong></div>
+      <div class="db-rp-bar"><i class="tone-primary" style="width: {{ db.rp.receivable_pct }}%"></i></div>
+    </div>
+    <div class="db-rp-row">
+      <div class="db-rp-label"><span>{{ t.db_payable }}</span><strong>{{ db.rp.payable }}</strong></div>
+      <div class="db-rp-bar"><i class="tone-warning" style="width: {{ db.rp.payable_pct }}%"></i></div>
+    </div>
+  </article>
+
+  <article class="panel-card db-activity">
+    <div class="db-card-head"><div><h2>{{ t.db_activity }}</h2></div></div>
+    <ul>
+      {% for a in db.activity %}
+        <li>
+          <span class="db-act-ico tone-{{ a.tone }}">{% icon a.icon %}</span>
+          <span class="db-act-text"><strong>{{ a.text }}</strong><small>{{ a.meta }}</small></span>
+          <time>{{ a.when }}</time>
+        </li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>
 {% endblock %}
