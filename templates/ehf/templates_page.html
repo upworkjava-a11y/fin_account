@@ -1,0 +1,9 @@
+{% extends 'base_app.html' %}
+{% block title %}{{ e.templates }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'ehf/_chrome.html' with mode='templates' %}
+<section class="panel-card ehf-empty">
+  <h2>{{ e.templates }}</h2>
+  <p>{{ e.templates_empty }}</p>
+</section>
+{% endblock %}

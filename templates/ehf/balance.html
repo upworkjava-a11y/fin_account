@@ -1,0 +1,80 @@
+{% extends 'base_app.html' %}
+{% load ehf_tags %}
+{% block title %}{{ e.bal_title }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'ehf/_chrome.html' with mode='balance' %}
+<section class="panel-card">
+  <p class="ehf-balance-line"><strong>{{ e.bal_now }}:</strong> {{ balance|money }} so‘m
+    · {{ org.name }} · {{ e.bal_stir }}: {{ org.stir }}</p>
+  <nav class="ehf-status">
+    <a class="{% if tab != 'history' %}active{% endif %}" href="{% url 'ehf_balance' %}">{{ e.bal_topup }}</a>
+    <a class="{% if tab == 'history' %}active{% endif %}" href="{% url 'ehf_balance' %}?tab=history">{{ e.bal_history }}</a>
+  </nav>
+  {% if tab != 'history' %}
+  <div class="ehf-balance-grid">
+    <form method="post" class="ehf-panel">
+      {% csrf_token %}
+      <h3>{{ e.bal_method }}</h3>
+      <label><input type="radio" name="card_kind" value="personal" checked> {{ e.bal_personal }}</label>
+      <label><input type="radio" name="card_kind" value="corporate"> {{ e.bal_corporate }}</label>
+      <label>{{ e.bal_stir }} <input name="stir" value="{{ org.stir }}" readonly></label>
+      <label>{{ e.bal_sum }} <input name="amount" inputmode="decimal" required></label>
+      <h3>{{ e.bal_add_card }}</h3>
+      <label>{{ e.bal_brand }}
+        <select name="brand"><option>Uzcard</option><option>Humo</option><option>Visa</option></select>
+      </label>
+      <label>{{ e.bal_last4 }} <input name="last4" maxlength="4" inputmode="numeric" placeholder="0000"></label>
+      {% if cards %}
+        <ul class="ehf-cards-saved">
+          {% for card in cards %}<li>{{ card }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+      <button class="btn btn-primary" type="submit">{{ e.bal_pay }}</button>
+    </form>
+    <form method="post" class="ehf-panel">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="order">
+      <h3>{{ e.bal_bank }}</h3>
+      <p>{{ e.bal_receiver }}: {{ org.name }}</p>
+      <p>{{ e.bal_account }}: {{ org.account }}</p>
+      <p>{{ e.bal_bank_name }}: {{ org.bank }}</p>
+      <p>{{ e.bal_mfo }}: {{ org.mfo }}</p>
+      <p>{{ e.bal_stir }}: {{ org.stir }}</p>
+      <p>{{ e.bal_oked }}: {{ org.oked }}</p>
+      <label>{{ e.bal_sum }} <input name="amount" inputmode="decimal"></label>
+      <button class="btn btn-outline" type="submit">{{ e.bal_order }}</button>
+    </form>
+  </div>
+  <div class="ehf-help">
+    <h3>{{ e.bal_help_title }}</h3>
+    <p>{{ e.bal_help }}</p>
+  </div>
+  {% else %}
+  <form method="get" class="ehf-filter-row">
+    <input type="hidden" name="tab" value="history">
+    <label>{{ e.date_from }} <input type="date" name="date_from" value="{{ request.GET.date_from }}"></label>
+    <label>{{ e.date_to }} <input type="date" name="date_to" value="{{ request.GET.date_to }}"></label>
+    <button class="btn btn-primary btn-sm" type="submit">{{ e.bal_show }}</button>
+  </form>
+  <table class="data-table">
+    <thead><tr><th>{{ e.bal_service }}</th><th>{{ e.bal_amount }}</th><th>{{ e.bal_date }}</th></tr></thead>
+    <tbody>
+      {% for row in page %}
+      <tr>
+        <td>{{ e|ehf_label:row.service_code }}</td>
+        <td>{{ row.amount|money }}</td>
+        <td>{{ row.created_at|date:"d.m.Y H:i" }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="3">{{ e.empty }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="ehf-pages">
+    {% for n, href in page_links %}
+      <a class="{% if n == page.number %}active{% endif %}" href="{{ href }}">{{ n }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

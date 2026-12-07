@@ -157,6 +157,8 @@ ADMIN_LOGIN_LOCK_SECONDS = 15 * 60
 # A production domain needs its own key from the E-IMZO operator.
 EIMZO_WS_URL = 'wss://127.0.0.1:64443/service/cryptapi'
 EIMZO_SERVER_URL = os.environ.get('EIMZO_SERVER_URL', '').strip()
+# Empty means EHF never calls didox.uz. A later integration can set the base URL.
+DIDOX_API_BASE = os.environ.get('DIDOX_API_BASE', '').strip()
 EIMZO_CHALLENGE_TTL = 120
 EIMZO_API_KEYS = [
     'localhost',

@@ -85,17 +85,17 @@ class LocalizedLabelsTests(TestCase):
         ru = eri_client()
         ru.cookies['django_language'] = 'ru'
         page = ru.get(reverse('ehf_incoming'))
-        self.assertContains(page, 'Ожидает подписи')
+        self.assertContains(page, 'Ожидается ваша подпись')
         self.assertContains(page, 'Подписан')
-        self.assertNotContains(page, 'Imzolanishi kutilmoqda')
+        self.assertNotContains(page, 'Imzoingiz kutilmoqda')
 
-    def test_ehf_contract_tabs_follow_language(self):
+    def test_ehf_templates_page_follows_language(self):
         en = eri_client()
         en.cookies['django_language'] = 'en'
-        page = en.get(reverse('ehf_contracts'))
-        self.assertContains(page, 'class="active">Active</a>')
-        self.assertContains(page, '>Ended</a>')
-        self.assertNotContains(page, 'status=active" class="active">Faol</a>')
+        page = en.get(reverse('ehf_templates'))
+        self.assertContains(page, 'Templates')
+        self.assertContains(page, 'Template details are not available yet')
+        self.assertNotContains(page, 'Shablonlar bo‘yicha')
 
     def test_tax_journal_tabs_follow_language(self):
         ru = eri_client()
@@ -107,5 +107,5 @@ class LocalizedLabelsTests(TestCase):
 
     def test_uzbek_pages_are_unchanged(self):
         page = eri_client().get(reverse('ehf_incoming'))
-        self.assertContains(page, 'Imzolanishi kutilmoqda')
+        self.assertContains(page, 'Imzoingiz kutilmoqda')
         self.assertContains(page, 'Barchasi')

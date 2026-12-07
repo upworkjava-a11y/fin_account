@@ -1,0 +1,68 @@
+{% extends 'base_app.html' %}
+{% load ehf_tags %}
+{% block title %}{{ e.excel_title }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'ehf/_chrome.html' with mode='excel' %}
+<section class="panel-card">
+  <h2>{{ e.excel_title }}</h2>
+  <nav class="ehf-status">
+    <a class="{% if tab != 'history' %}active{% endif %}" href="{% url 'ehf_excel' %}">{{ e.excel_tab }}</a>
+    <a class="{% if tab == 'history' %}active{% endif %}" href="{% url 'ehf_excel' %}?tab=history">{{ e.excel_history }}</a>
+  </nav>
+  {% if tab != 'history' %}
+  <div class="ehf-cards">
+    {% for card in cards %}
+    <article class="ehf-card">
+      {% include 'ehf/_card_icon.html' with name=card.icon %}
+      <h3>{{ e|ehf_label:card.label_key }}</h3>
+      <p class="ehf-card-sub">{% if card.pdf %}{{ e.excel_upload_pdf }}{% else %}{{ e.excel_upload_line }}{% endif %}</p>
+      <div class="ehf-card-links">
+        <a href="{% url 'ehf_excel_template' card.key %}">{{ e.excel_template }}</a>
+        <a href="{% url 'ehf_excel_guide' card.key %}">{{ e.excel_guide }}</a>
+      </div>
+      <form method="post" enctype="multipart/form-data" class="ehf-card-form">
+        {% csrf_token %}
+        <input type="hidden" name="card" value="{{ card.key }}">
+        <label class="ehf-file">
+          <input type="file" name="file" accept="{{ card.accept }}" required>
+          <span class="ehf-file-btn">{{ e.excel_choose }}</span>
+          <span class="ehf-file-name" data-empty="{{ e.excel_no_file }}">{{ e.excel_no_file }}</span>
+        </label>
+        <button class="btn btn-primary ehf-card-btn" type="submit">{{ e.excel_btn }}</button>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+  <script>
+    document.querySelectorAll('.ehf-file input[type=file]').forEach(function (input) {
+      input.addEventListener('change', function () {
+        var box = input.closest('.ehf-file');
+        var name = box.querySelector('.ehf-file-name');
+        var has = input.files && input.files.length > 0;
+        name.textContent = has ? input.files[0].name : name.dataset.empty;
+        box.classList.toggle('has-file', has);
+      });
+    });
+  </script>
+  {% else %}
+  <div class="hr-table-scroll">
+    <table class="data-table">
+      <thead><tr><th>{{ e.excel_when }}</th><th>{{ e.kind }}</th><th>{{ e.excel_file }}</th><th>{{ e.excel_made }}</th><th>{{ e.excel_skipped }}</th></tr></thead>
+      <tbody>
+        {% for row in history %}
+        <tr>
+          <td>{{ row.created_at|date:"d.m.Y H:i" }}</td>
+          <td>{{ row.kind }}</td>
+          <td>{% if row.file %}<a href="{% url 'ehf_excel_file' row.pk %}">{{ row.original_name }}</a>{% else %}{{ row.original_name }}{% endif %}</td>
+          <td>{{ row.created_count }}</td>
+          <td>{{ row.skipped_count }}{% if row.message %}<br><small>{{ row.message }}</small>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">{{ e.excel_empty }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

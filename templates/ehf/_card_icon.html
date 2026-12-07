@@ -1,0 +1,28 @@
+<span class="ehf-card-icon" aria-hidden="true">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    {% if name == 'docs' %}
+      <path d="M8 3h7l4 4v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/>
+      <path d="M4 7v12a1 1 0 0 0 1 1h9"/>
+      <path d="M11 11h4M11 14h4"/>
+    {% elif name == 'truck' %}
+      <path d="M2 6h11v9H2z"/>
+      <path d="M13 9h4l3 3v3h-7"/>
+      <circle cx="6" cy="17" r="1.6"/>
+      <circle cx="17" cy="17" r="1.6"/>
+    {% elif name == 'hybrid' %}
+      <path d="M6 3h7l4 4v4"/>
+      <path d="M6 3v14"/>
+      <path d="M6 17h3"/>
+      <path d="M12 12h4l3 3v3h-7z"/>
+      <circle cx="13.5" cy="19.5" r="1.2"/>
+      <circle cx="19" cy="19.5" r="1.2"/>
+    {% elif name == 'pages' %}
+      <path d="M8 4h9l3 3v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/>
+      <path d="M5 8v11a1 1 0 0 0 1 1h10"/>
+      <path d="M11 10h5M11 13h5"/>
+    {% else %}
+      <path d="M8 3h7l4 4v11a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/>
+      <path d="M11 11h4M11 14h4M11 17h2"/>
+    {% endif %}
+  </svg>
+</span>

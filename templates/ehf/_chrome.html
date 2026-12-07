@@ -1,0 +1,17 @@
+{% load ehf_tags %}
+<div class="ehf-head">
+  <div>
+    <h1 class="page-title">{{ e.title }}</h1>
+    <p class="page-sub">{{ e.sub }}</p>
+    <p class="ehf-org">{{ org.name }} · {{ org.stir }}</p>
+  </div>
+</div>
+<nav class="ehf-nav">
+  <a class="ehf-tab {% if mode == 'in' %}active{% endif %}" href="{% url 'ehf_incoming' %}">⬇ {{ e.in }}</a>
+  <a class="ehf-tab {% if mode == 'out' %}active{% endif %}" href="{% url 'ehf_outgoing' %}">⬆ {{ e.out }}</a>
+  <a class="ehf-tab {% if mode == 'draft' %}active{% endif %}" href="{% url 'ehf_drafts' %}">✎ {{ e.drafts }}</a>
+  <a class="ehf-tab {% if mode == 'templates' %}active{% endif %}" href="{% url 'ehf_templates' %}">🔖 {{ e.templates }}</a>
+  <a class="ehf-tab {% if mode == 'excel' %}active{% endif %}" href="{% url 'ehf_excel' %}">{{ e.excel }}</a>
+  <a class="ehf-tab {% if mode == 'balance' %}active{% endif %}" href="{% url 'ehf_balance' %}">{{ e.balance }}</a>
+  <a class="btn btn-primary ehf-create" href="{% url 'ehf_create' %}">+ {{ e.create }}</a>
+</nav>

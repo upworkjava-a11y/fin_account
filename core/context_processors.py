@@ -95,14 +95,8 @@ def site_context(request):
             ],
         ),
         _item(
+            # EHF keeps Kiruvchi / Chiquvchi / Qoralama in the page tab bar.
             'ehf', t['mod_ehf'], 'ehf_incoming', ['/app/ehf/'], '📄',
-            [
-                (t['ehf_in'], 'ehf_incoming'),
-                (t['ehf_out'], 'ehf_outgoing'),
-                (t['ehf_drafts'], 'ehf_drafts'),
-                (t['ehf_contracts'], 'ehf_contracts'),
-                (t['ehf_archive'], 'ehf_archive'),
-            ],
         ),
         _item(
             # HR has its own in-page tab bar (hr/_hr_mode_tabs.html), so no sidebar sub-links.

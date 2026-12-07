@@ -1,0 +1,158 @@
+{% extends 'base_app.html' %}
+{% load ehf_tags %}
+{% block title %}{{ e.form_title }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'ehf/_chrome.html' with mode='form' %}
+<form method="post" enctype="multipart/form-data" class="panel-card ehf-form" id="ehfForm">
+  {% csrf_token %}
+  <h2>{{ e.form_title }}</h2>
+  <div class="ehf-kinds">
+    {% for key, label in kinds %}
+      <label class="ehf-kind {% if doc.kind == key or not doc.kind and key == 'invoice' %}active{% endif %}">
+        <input type="radio" name="kind" value="{{ key }}" {% if doc.kind == key or not doc.kind and key == 'invoice' %}checked{% endif %}> {{ label }}
+      </label>
+    {% endfor %}
+  </div>
+  <div class="ehf-filter-row">
+    <label>{{ e.doc_no }} <input name="number" value="{{ doc.number }}"></label>
+    <label>{{ e.doc_date }} <input type="date" name="doc_date" value="{{ doc.doc_date|date:'Y-m-d' }}"></label>
+    <label>{{ e.contract_no }} <input name="contract_number" value="{{ doc.contract_number }}"></label>
+    <label>{{ e.contract_date }} <input type="date" name="contract_date" value="{{ doc.contract_date|date:'Y-m-d' }}"></label>
+  </div>
+  <div class="ehf-flags">
+    <label><input type="checkbox" name="unilateral" value="1" {% if doc.unilateral %}checked{% endif %}> {{ e.flag_one }}</label>
+    <label><input type="checkbox" name="unpaid" value="1" {% if doc.unpaid %}checked{% endif %}> {{ e.flag_free }}</label>
+    <label><input type="checkbox" name="vat_exempt" value="1" {% if doc.vat_exempt %}checked{% endif %} id="vatExempt"> {{ e.flag_vat }}</label>
+    <label><input type="checkbox" name="factoring" value="1" {% if doc.factoring %}checked{% endif %}> {{ e.flag_factoring }}</label>
+    <label><input type="checkbox" name="marked" value="1" {% if doc.marked %}checked{% endif %}> {{ e.flag_mark }}</label>
+    <label><input type="checkbox" name="intermediary" value="1" {% if doc.intermediary %}checked{% endif %}> {{ e.flag_agent }}</label>
+  </div>
+  <div class="ehf-parties">
+    <fieldset>
+      <legend>{{ e.seller }}</legend>
+      <label>{{ e.name }} <input name="seller_name" value="{{ doc.seller_name }}"></label>
+      <label>{{ e.bal_stir }} <input name="seller_stir" value="{{ doc.seller_stir }}"></label>
+      <label>{{ e.address }} <input name="seller_address" value="{{ doc.seller_address }}"></label>
+      <label>{{ e.bal_bank_name }} <input name="seller_bank" value="{{ doc.seller_bank }}"></label>
+      <label>{{ e.bal_mfo }} <input name="seller_mfo" value="{{ doc.seller_mfo }}"></label>
+      <label>{{ e.bal_account }} <input name="seller_account" value="{{ doc.seller_account }}"></label>
+    </fieldset>
+    <fieldset>
+      <legend>{{ e.buyer }}</legend>
+      <label>{{ e.name }} <input name="buyer_name" value="{{ doc.counterparty_name }}"></label>
+      <label>{{ e.bal_stir }} <input name="buyer_stir" id="buyerStir" value="{{ doc.stir }}"></label>
+      <p><a href="#" id="fillStir">{{ e.find }}</a></p>
+      <label>{{ e.phone }} <input name="buyer_phone" value="{{ doc.phone }}"></label>
+      <label>{{ e.address }} <input name="buyer_address" value="{{ doc.buyer_address }}"></label>
+      <label>{{ e.bal_bank_name }} <input name="buyer_bank" value="{{ doc.buyer_bank }}"></label>
+      <label>{{ e.bal_mfo }} <input name="buyer_mfo" value="{{ doc.buyer_mfo }}"></label>
+      <label>{{ e.bal_account }} <input name="buyer_account" value="{{ doc.buyer_account }}"></label>
+    </fieldset>
+  </div>
+  <label class="ehf-extra" data-kind="ttn">{{ e.transport }} <textarea name="transport_note">{{ doc.transport_note }}</textarea></label>
+  <label class="ehf-extra" data-kind="free">{{ e.note }} <textarea name="note">{{ doc.note }}</textarea></label>
+  <label class="ehf-extra" data-kind="free">{{ e.pdf }} <input type="file" name="attachment" accept="application/pdf"></label>
+  <h3>{{ e.lines }}</h3>
+  <div class="hr-table-scroll">
+    <table class="data-table" id="lineTable">
+      <thead>
+        <tr>
+          <th>№</th><th>{{ e.line_name }}</th><th>{{ e.line_unit }}</th><th>{{ e.line_qty }}</th>
+          <th>{{ e.line_price }}</th><th>{{ e.line_value }}</th><th>{{ e.line_rate }}</th>
+          <th>{{ e.line_vat }}</th><th>{{ e.line_gross }}</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for line in lines %}
+        <tr>
+          <td class="ln"></td>
+          <td><input name="line_name" value="{{ line.name }}"></td>
+          <td><input name="line_unit" value="{{ line.unit }}"></td>
+          <td><input name="line_qty" value="{{ line.qty|default_if_none:'' }}" class="num"></td>
+          <td><input name="line_price" value="{{ line.price|default_if_none:'' }}" class="num"></td>
+          <td class="net"></td>
+          <td><input name="line_rate" value="{{ line.vat_rate|default:'12' }}" class="num"></td>
+          <td class="vat"></td>
+          <td class="gross"></td>
+          <td><button type="button" class="btn btn-outline btn-sm drop">×</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p><button type="button" class="btn btn-outline btn-sm" id="addLine">{{ e.add_line }}</button></p>
+  <p class="ehf-totals"><strong>{{ e.total }}:</strong>
+    {{ e.col_net }} <span id="sumNet">0</span> ·
+    {{ e.col_vat }} <span id="sumVat">0</span> ·
+    {{ e.col_gross }} <span id="sumGross">0</span>
+  </p>
+  <div class="ehf-actions">
+    <button class="btn btn-primary" type="submit" name="action" value="save">{{ e.save }}</button>
+    <button class="btn btn-primary" type="submit" name="action" value="send">{{ e.send }}</button>
+    <button class="btn btn-outline" type="submit" name="action" value="cancel" id="cancelBtn">{{ e.cancel }}</button>
+    {% if doc.pk %}<button class="btn btn-outline" type="submit" name="action" value="delete">{{ e.delete_draft }}</button>{% endif %}
+  </div>
+  {% if doc.roaming_id %}<p class="hint">{{ e.local_id }}: {{ doc.roaming_id }}</p>{% endif %}
+</form>
+<script>
+(function () {
+  const table = document.getElementById('lineTable').querySelector('tbody');
+  const exempt = document.getElementById('vatExempt');
+  function money(n) { return (Math.round(n * 100) / 100).toFixed(2); }
+  function recalc() {
+    let net = 0, vat = 0, gross = 0;
+    [...table.rows].forEach((row, i) => {
+      row.querySelector('.ln').textContent = i + 1;
+      const qty = parseFloat(row.querySelector('[name=line_qty]').value.replace(',', '.')) || 0;
+      const price = parseFloat(row.querySelector('[name=line_price]').value.replace(',', '.')) || 0;
+      const rate = parseFloat(row.querySelector('[name=line_rate]').value.replace(',', '.')) || 0;
+      const lineNet = qty * price;
+      const lineVat = exempt.checked ? 0 : lineNet * rate / 100;
+      row.querySelector('.net').textContent = money(lineNet);
+      row.querySelector('.vat').textContent = money(lineVat);
+      row.querySelector('.gross').textContent = money(lineNet + lineVat);
+      net += lineNet; vat += lineVat; gross += lineNet + lineVat;
+    });
+    document.getElementById('sumNet').textContent = money(net);
+    document.getElementById('sumVat').textContent = money(vat);
+    document.getElementById('sumGross').textContent = money(gross);
+  }
+  function bind(row) {
+    row.querySelectorAll('input').forEach(el => el.addEventListener('input', recalc));
+    row.querySelector('.drop').addEventListener('click', () => {
+      if (table.rows.length > 1) row.remove();
+      recalc();
+    });
+  }
+  [...table.rows].forEach(bind);
+  document.getElementById('addLine').addEventListener('click', () => {
+    const row = table.rows[0].cloneNode(true);
+    row.querySelectorAll('input').forEach(el => { if (el.name !== 'line_rate') el.value = ''; else el.value = '12'; });
+    table.appendChild(row);
+    bind(row);
+    recalc();
+  });
+  exempt.addEventListener('change', recalc);
+  document.querySelectorAll('input[name=kind]').forEach(el => el.addEventListener('change', showExtra));
+  function showExtra() {
+    const kind = document.querySelector('input[name=kind]:checked').value;
+    document.querySelectorAll('.ehf-extra').forEach(el => {
+      el.hidden = el.dataset.kind !== kind;
+    });
+    document.querySelectorAll('.ehf-kind').forEach(el => {
+      el.classList.toggle('active', el.querySelector('input').checked);
+    });
+  }
+  document.getElementById('fillStir').addEventListener('click', (ev) => {
+    ev.preventDefault();
+    const stir = document.getElementById('buyerStir').value.trim();
+    if (stir) location = '{% url "ehf_create" %}?fill_stir=' + encodeURIComponent(stir);
+  });
+  document.getElementById('cancelBtn').addEventListener('click', (ev) => {
+    if (!confirm("{{ e.dirty_cancel|escapejs }}")) ev.preventDefault();
+  });
+  showExtra();
+  recalc();
+})();
+</script>
+{% endblock %}

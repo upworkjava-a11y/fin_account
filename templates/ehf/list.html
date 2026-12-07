@@ -1,0 +1,149 @@
+{% extends 'base_app.html' %}
+{% load ehf_tags %}
+{% block title %}{{ e.title }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'ehf/_chrome.html' %}
+<section class="panel-card ehf-filter">
+  <h2>{{ e.filter }}</h2>
+  <form method="get" class="ehf-filter-form">
+    <input type="hidden" name="filtered" value="1">
+    <input type="hidden" name="tab" value="{{ filters.tab|default:'all' }}">
+    <div class="ehf-f-top">
+      <label class="ehf-chip"><input type="checkbox" name="by_created" value="1" {% if by_created %}checked{% endif %}><span>{{ e.by_created }}</span></label>
+      <label class="ehf-chip"><input type="checkbox" name="by_updated" value="1" {% if by_updated %}checked{% endif %}><span>{{ e.by_updated }}</span></label>
+      <label class="ehf-inline"><span>{{ e.date_from }}</span><input type="date" name="date_from" value="{{ filters.date_from }}"></label>
+      <label class="ehf-inline"><span>{{ e.date_to }}</span><input type="date" name="date_to" value="{{ filters.date_to }}"></label>
+      <label class="ehf-inline ehf-kind-field"><span>{{ e.kind }}</span>
+        <select name="kind">
+          <option value="">{{ e.all_kinds }}</option>
+          {% for key, label in kinds %}
+            <option value="{{ key }}" {% if filters.kind == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="ehf-f-fields">
+      <label class="ehf-field"><span>{{ e.doc_no }}</span><input name="number" value="{{ filters.number }}" placeholder="{{ e.doc_no }}"></label>
+      <label class="ehf-field"><span>{{ e.doc_sum }}</span><input name="amount" value="{{ filters.amount }}" placeholder="{{ e.doc_sum }}"></label>
+      <label class="ehf-field"><span>{{ e.doc_from }}</span><input type="date" name="doc_from" value="{{ filters.doc_from }}"></label>
+      <label class="ehf-field"><span>{{ e.doc_to }}</span><input type="date" name="doc_to" value="{{ filters.doc_to }}"></label>
+      <label class="ehf-field"><span>{{ e.contract_no }}</span><input name="contract" value="{{ filters.contract }}" placeholder="{{ e.contract_no }}"></label>
+      <label class="ehf-field"><span>{{ e.contract_date }}</span><input type="date" name="contract_date" value="{{ filters.contract_date }}"></label>
+    </div>
+    <div class="ehf-f-flags">
+      <label class="ehf-chip"><input type="checkbox" name="factoring" value="1" {% if filters.factoring == '1' %}checked{% endif %}><span>{{ e.flag_factoring }}</span></label>
+      <label class="ehf-chip"><input type="checkbox" name="unilateral" value="1" {% if filters.unilateral == '1' %}checked{% endif %}><span>{{ e.flag_one }}</span></label>
+      <label class="ehf-chip"><input type="checkbox" name="intermediary" value="1" {% if filters.intermediary == '1' %}checked{% endif %}><span>{{ e.flag_agent }}</span></label>
+      <label class="ehf-chip"><input type="checkbox" name="vat_exempt" value="1" {% if filters.vat_exempt == '1' %}checked{% endif %}><span>{{ e.flag_vat }}</span></label>
+      <label class="ehf-chip"><input type="checkbox" name="marked" value="1" {% if filters.marked == '1' %}checked{% endif %}><span>{{ e.flag_mark }}</span></label>
+      <label class="ehf-chip"><input type="checkbox" name="unpaid" value="1" {% if filters.unpaid == '1' %}checked{% endif %}><span>{{ e.flag_free }}</span></label>
+      <span class="ehf-flag-actions">
+        <a class="btn btn-outline" href="{{ clear_url }}">{{ e.clear }}</a>
+        <button class="btn btn-primary" type="submit">{{ e.apply }}</button>
+      </span>
+    </div>
+  </form>
+  <form method="get" class="ehf-search">
+    {% for key, value in filters.items %}
+      {% if key != 'q' and key != 'page' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}
+    {% endfor %}
+    <input type="search" name="q" value="{{ filters.q }}" placeholder="{{ e.search_ph }}">
+    <button class="btn btn-primary" type="submit">{{ e.search }}</button>
+  </form>
+</section>
+
+<nav class="ehf-status">
+  {% for tab in tabs %}
+    <a class="{% if tab.active %}active{% endif %}" href="{{ tab.href }}">{{ tab.label }} <span>{{ tab.count }}</span></a>
+  {% endfor %}
+</nav>
+
+<form method="post" id="ehfListForm">
+  {% csrf_token %}
+  <div class="ehf-selectbar">
+    <span id="ehfSelected">0 {{ e.selected }}</span>
+    <button class="btn btn-primary btn-sm" type="submit" id="ehfDownload" disabled>{{ e.download }}</button>
+  </div>
+  <div class="hr-table-scroll">
+    <table class="data-table ehf-table">
+      <thead>
+        <tr>
+          <th><input type="checkbox" id="ehfAll"></th>
+          <th>{{ e.col_status }}</th>
+          <th>{{ e.col_kind }}</th>
+          <th>{{ e.col_risk }}</th>
+          <th><a href="{{ sorts.updated }}">{{ e.col_updated }} {% if sort == 'updated' %}{% if order == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+          <th>{{ e.col_party }}</th>
+          <th>{{ e.col_phone }}</th>
+          <th><a href="{{ sorts.number }}">{{ e.col_doc }} {% if sort == 'number' %}{% if order == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+          <th><a href="{{ sorts.contract }}">{{ e.col_contract }} {% if sort == 'contract' %}{% if order == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+          <th>{{ e.col_net }}</th>
+          <th>{{ e.col_vat }}</th>
+          <th>{{ e.col_gross }}</th>
+          <th>{{ e.col_roaming }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in page %}
+        <tr class="{% if mode == 'draft' and doc.status != 'cancelled' %}ehf-click{% endif %}" {% if mode == 'draft' and doc.status != 'cancelled' %}data-href="{% url 'ehf_edit' doc.pk %}"{% endif %}>
+          <td><input type="checkbox" name="selected" value="{{ doc.pk }}" class="ehf-pick"></td>
+          <td><span class="ehf-dot st-{{ doc.status }}" title="{{ doc.status }}"></span></td>
+          <td>{{ e|ehf_label:doc.kind }} <small>({{ e|ehf_label:doc.direction }})</small></td>
+          <td>{% if doc.risk == 'unknown' %}<span class="ehf-risk unknown">{{ e.risk_unknown }}</span>{% else %}<span class="ehf-risk low">{{ e.risk_low }}</span>{% endif %}</td>
+          <td>{{ doc.updated_at|date:"d.m.Y" }}</td>
+          <td class="cell-auto"><strong>{{ doc.counterparty_name }}</strong><br><small>STIR: {{ doc.stir }}</small></td>
+          <td>{{ doc.phone }}</td>
+          <td>{{ doc.number }}<br><small>{{ doc.doc_date|date:"d.m.Y" }}</small></td>
+          <td>{{ doc.contract_number }}<br><small>{{ doc.contract_date|date:"d.m.Y" }}</small></td>
+          <td>{{ doc.amount_wo_vat|money }}</td>
+          <td>{{ doc.vat_amount|money }}</td>
+          <td>{{ doc.amount_with_vat|money }}</td>
+          <td title="{{ e.local_id }}: {{ doc.roaming_id }}">{{ doc.roaming_short }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="13">{{ e.empty }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</form>
+<p class="ehf-hint">{{ e.sort_hint }}{% if mode == 'draft' %}<br>{{ e.draft_hint }}{% endif %}</p>
+<div class="ehf-pager">
+  <label>{{ e.per_page }}
+    <select onchange="location=this.value">
+      {% for n, href in per_links %}
+        <option value="{{ href }}" {% if n == per_page %}selected{% endif %}>{{ n }}</option>
+      {% endfor %}
+    </select>
+    {{ e.per_page_suffix }}
+  </label>
+  <div class="ehf-pages">
+    {% for n, href in page_links %}
+      <a class="{% if n == page.number %}active{% endif %}" href="{{ href }}">{{ n }}</a>
+    {% endfor %}
+  </div>
+  <span>{{ e.total }}: {{ page.paginator.count }} {{ e.total_docs }}</span>
+</div>
+<script>
+(function () {
+  const picks = document.querySelectorAll('.ehf-pick');
+  const all = document.getElementById('ehfAll');
+  const btn = document.getElementById('ehfDownload');
+  const label = document.getElementById('ehfSelected');
+  const word = "{{ e.selected|escapejs }}";
+  function sync() {
+    const n = document.querySelectorAll('.ehf-pick:checked').length;
+    label.textContent = n + ' ' + word;
+    btn.disabled = n === 0;
+  }
+  picks.forEach(el => el.addEventListener('change', sync));
+  if (all) all.addEventListener('change', () => { picks.forEach(el => { el.checked = all.checked; }); sync(); });
+  document.querySelectorAll('tr.ehf-click').forEach(row => {
+    row.addEventListener('click', (ev) => {
+      if (ev.target.closest('input')) return;
+      location = row.dataset.href;
+    });
+  });
+})();
+</script>
+{% endblock %}
