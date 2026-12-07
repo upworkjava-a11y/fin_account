@@ -1,0 +1,98 @@
+{% extends 'base_app.html' %}
+{% block title %}Moddiy yordam va bo‘naklar — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/payroll/_chrome.html' %}
+<section class="panel-card payroll-panel">
+  {% include 'hr/payroll/_table_head.html' with title="Moddiy yordam va bo‘naklar" %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="save_rows">
+    <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="section" value="aid">
+    <div class="hr-table-scroll"><table class="data-table payroll-table">
+      <thead>
+        <tr>
+          <th rowspan="2">T/R</th>
+          <th rowspan="2">Xodim</th>
+          <th rowspan="2">Bo‘lim</th>
+          <th rowspan="2">Lavozim</th>
+          <th rowspan="2">JShShIR</th>
+          <th rowspan="2">Oklad</th>
+          <th rowspan="2">O‘rtacha</th>
+          <th rowspan="2">YTD yordam</th>
+          <th colspan="5" class="th-group">Moddiy yordam</th>
+          <th colspan="5" class="th-group">Qaytariladigan bo‘naklar</th>
+        </tr>
+        <tr>
+          <th>Moddiy yordam turi</th>
+          <th>Hisoblash bazasi</th>
+          <th>Hisoblash usuli</th>
+          <th>Foiz yoki koeffitsiyent</th>
+          <th>Moddiy yordam summasi</th>
+          <th>Bo‘nak turi</th>
+          <th>Sana</th>
+          <th>Berilgan</th>
+          <th>Qaytarilgan</th>
+          <th>Qoldiq</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in lined %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td class="cell-auto">{{ item.snap.full_name }}</td>
+          <td class="cell-auto">{{ item.snap.department_name }}</td>
+          <td class="cell-auto">{{ item.snap.position }}</td>
+          <td class="cell-auto">{{ item.snap.pinfl }}</td>
+          <td class="cell-auto">{{ item.v.salary }}</td>
+          <td class="cell-auto">{{ item.v.avg }}</td>
+          <td class="cell-auto">{{ item.v.ytd_aid }}</td>
+          <td class="aid-type-cell">
+            <select class="cell-manual aid-type-select" name="row_{{ item.row.pk }}_aid_type">
+              <option value="">— Tanlang —</option>
+              {% for opt in aid_types %}
+                <option value="{{ opt }}" {% if item.v.aid_type == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td>
+            <select class="cell-manual" name="row_{{ item.row.pk }}_aid_base">
+              {% for opt in aid_bases %}
+                <option value="{{ opt }}" {% if item.v.aid_base == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td>
+            <select class="cell-manual" name="row_{{ item.row.pk }}_aid_method">
+              {% for opt in aid_methods %}
+                <option value="{{ opt }}" {% if item.v.aid_method == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_aid_coeff" value="{{ item.v.aid_coeff|default:'' }}" placeholder="%"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_aid_sum" value="{{ item.v.aid_sum }}"></td>
+          <td>
+            <select class="cell-manual" name="row_{{ item.row.pk }}_adv_type">
+              <option value="">—</option>
+              {% for opt in advance_types %}
+                <option value="{{ opt }}" {% if item.v.adv_type == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_adv_date" value="{{ item.v.adv_date }}" placeholder="kk.oo.yyyy"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_adv_given" value="{{ item.v.adv_given }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_adv_repaid" value="{{ item.v.adv_repaid }}"></td>
+          <td class="cell-auto">{{ item.v.adv_left }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="18">Xodimlar yo‘q.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <p class="hint">Soliq imtiyozi: tekshirish talab qilinishi mumkin. Moddiy yordam turini ro‘yxatdan tanlang.</p>
+    <div class="payroll-footer"><span>Jami: {{ total_count }} ta xodim</span>
+      <span class="payroll-legend"><span class="legend-auto"></span> Avtomatik
+        <span class="legend-manual"></span> Qo‘lda</span>
+      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button></div>
+  </form>
+</section>
+{% endblock %}

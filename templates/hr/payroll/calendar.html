@@ -1,0 +1,127 @@
+{% extends 'base_app.html' %}
+{% block title %}Kalendar — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/payroll/_chrome.html' %}
+<section class="panel-card payroll-panel payroll-calendar">
+  <h2>Kalendar — {{ month_name }} {{ year }}</h2>
+  <p class="hint">Oy kalendarida dam olish kunlari avtomat belgilanadi. Qo‘shimcha dam olish kunini belgilash uchun sanani bosing, so‘ng Saqlash.</p>
+
+  <form method="post" class="payroll-cal-form" id="payrollCalForm">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_calendar">
+    <input type="hidden" name="year" value="{{ year }}">
+    <input type="hidden" name="month" value="{{ month }}">
+
+    <div class="win-cal-layout">
+      <div class="win-cal">
+        <div class="win-cal-head">
+          <a class="win-cal-nav" href="?year={% if month == 1 %}{{ year|add:'-1' }}{% else %}{{ year }}{% endif %}&month={% if month == 1 %}12{% else %}{{ month|add:'-1' }}{% endif %}&section=calendar" title="Oldingi oy">‹</a>
+          <div class="win-cal-title">{{ month_name }} {{ year }}</div>
+          <a class="win-cal-nav" href="?year={% if month == 12 %}{{ year|add:1 }}{% else %}{{ year }}{% endif %}&month={% if month == 12 %}1{% else %}{{ month|add:1 }}{% endif %}&section=calendar" title="Keyingi oy">›</a>
+        </div>
+        <div class="win-cal-weekdays">
+          {% for name in cal_grid.weekday_names %}
+            <span class="{% if forloop.counter0 >= 5 %}is-weekend-label{% endif %}">{{ name }}</span>
+          {% endfor %}
+        </div>
+        <div class="win-cal-grid">
+          {% for week in cal_grid.weeks %}
+            {% for cell in week %}
+              {% if cell %}
+                <label class="win-cal-day
+                  {% if cell.is_weekend_5 %}is-weekend{% endif %}
+                  {% if cell.is_sun %}is-sunday{% endif %}
+                  {% if cell.is_extra %}is-extra{% endif %}
+                  {% if cell.is_today %}is-today{% endif %}
+                  {% if cell.is_work_5 %}is-work{% endif %}"
+                  title="{% if cell.is_extra %}Qo‘shimcha dam olish{% elif cell.is_weekend_5 %}Dam olish{% else %}Ish kuni{% endif %}">
+                  <input type="checkbox" name="extra_day_5" value="{{ cell.day }}" {% if cell.is_extra_5 %}checked{% endif %} class="win-cal-check" data-sync="6">
+                  <input type="checkbox" name="extra_day_6" value="{{ cell.day }}" {% if cell.is_extra_6 %}checked{% endif %} class="win-cal-check-6" hidden>
+                  <span class="win-cal-num">{{ cell.day }}</span>
+                </label>
+              {% else %}
+                <span class="win-cal-day is-empty"></span>
+              {% endif %}
+            {% endfor %}
+          {% endfor %}
+        </div>
+        <div class="win-cal-legend">
+          <span><i class="lg-work"></i> Ish kuni</span>
+          <span><i class="lg-weekend"></i> Dam olish (Sh/Ya)</span>
+          <span><i class="lg-extra"></i> Qo‘shimcha dam olish</span>
+          <span><i class="lg-today"></i> Bugun</span>
+        </div>
+      </div>
+
+      <div class="win-cal-stats">
+        <h3>Hisob</h3>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Rejim</th>
+              <th>Jami</th>
+              <th>Dam olish</th>
+              <th>Qo‘shimcha</th>
+              <th>Ish kunlari</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>5 kunlik</td>
+              <td class="cell-auto">{{ stats.total_days }}</td>
+              <td class="cell-auto">{{ stats.rest_5 }}</td>
+              <td class="cell-auto" id="extraCount5">{{ stats.extra_5 }}</td>
+              <td class="cell-auto" id="workCount5">{{ stats.work_5 }}</td>
+            </tr>
+            <tr>
+              <td>6 kunlik</td>
+              <td class="cell-auto">{{ stats.total_days }}</td>
+              <td class="cell-auto">{{ stats.rest_6 }}</td>
+              <td class="cell-auto" id="extraCount6">{{ stats.extra_6 }}</td>
+              <td class="cell-auto" id="workCount6">{{ stats.work_6 }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="hint">Sanani bosing — qo‘shimcha dam olish. 5 va 6 kunlik rejimlar uchun bir xil belgilanadi.</p>
+        <button class="btn btn-primary" type="submit">Saqlash</button>
+      </div>
+    </div>
+  </form>
+</section>
+<script>
+(function () {
+  const form = document.getElementById('payrollCalForm');
+  if (!form) return;
+  const rest5 = {{ stats.rest_5 }};
+  const rest6 = {{ stats.rest_6 }};
+  const total = {{ stats.total_days }};
+
+  function refresh() {
+    const boxes5 = [...form.querySelectorAll('input[name="extra_day_5"]')];
+    const n5 = boxes5.filter(b => b.checked).length;
+    const n6 = n5; // synced
+    const el5 = document.getElementById('extraCount5');
+    const el6 = document.getElementById('extraCount6');
+    const w5 = document.getElementById('workCount5');
+    const w6 = document.getElementById('workCount6');
+    if (el5) el5.textContent = n5;
+    if (el6) el6.textContent = n6;
+    if (w5) w5.textContent = Math.max(0, total - rest5 - n5);
+    if (w6) w6.textContent = Math.max(0, total - rest6 - n6);
+  }
+
+  form.querySelectorAll('.win-cal-day').forEach(label => {
+    const box5 = label.querySelector('input[name="extra_day_5"]');
+    const box6 = label.querySelector('input[name="extra_day_6"]');
+    if (!box5) return;
+    box5.addEventListener('change', () => {
+      if (box6) box6.checked = box5.checked;
+      label.classList.toggle('is-extra', box5.checked);
+      refresh();
+    });
+  });
+})();
+</script>
+{% endblock %}

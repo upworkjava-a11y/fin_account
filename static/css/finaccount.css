@@ -1323,3 +1323,270 @@ label.hr-radio {
 .hr-discard { display: flex; gap: 0.75rem; align-items: center; justify-content: flex-end; margin-top: 0.75rem; }
 
 .hr-field-error { display: block; color: var(--fa-danger, #d92d20); font-size: 12px; margin-top: 4px; }
+
+/* HR3 payroll */
+.payroll-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+  margin: 0.75rem 0 1rem;
+}
+.payroll-year-form { display: flex; align-items: center; gap: 0.75rem; }
+.payroll-year-label { font-weight: 600; color: var(--fa-navy); display: flex; align-items: center; gap: 0.5rem; }
+.payroll-months { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.payroll-month {
+  display: inline-block; padding: 0.4rem 0.7rem; border-radius: 8px;
+  border: 1px solid var(--fa-border); background: #fff; color: var(--fa-navy);
+  text-decoration: none; font-size: 0.85rem; font-weight: 600;
+}
+.payroll-month.active { background: var(--fa-primary); border-color: var(--fa-primary); color: #fff; }
+.payroll-sections {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(2.75rem, auto));
+  gap: 0.45rem;
+  align-items: stretch;
+}
+.payroll-section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  padding: 0.45rem 0.5rem;
+  border-radius: 10px;
+  border: 1px solid var(--fa-border);
+  background: #fff;
+  color: var(--fa-navy);
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.payroll-section.active { background: var(--fa-primary); border-color: var(--fa-primary); color: #fff; }
+.payroll-panel-head { display: flex; justify-content: space-between; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.payroll-panel-head h2 { margin: 0; color: var(--fa-navy); font-size: 1.15rem; }
+.payroll-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+.payroll-filters input[type=search] { min-width: 220px; }
+.payroll-table input.cell-manual, .payroll-table select.cell-manual {
+  width: 100%; min-width: 4.5rem; border: 1px solid #91caff; border-radius: 6px; padding: 0.25rem 0.4rem; background: #fff;
+}
+.cell-auto { background: #f0f5ff; }
+.col-pay { background: #e6fffb !important; font-weight: 700; }
+.payroll-footer {
+  display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between;
+  margin-top: 0.85rem; color: var(--fa-muted);
+}
+.payroll-legend { display: inline-flex; gap: 0.75rem; align-items: center; }
+.legend-auto, .legend-manual {
+  display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 3px; margin-right: 0.25rem; vertical-align: middle;
+}
+.legend-auto { background: #f0f5ff; border: 1px solid #adc6ff; }
+.legend-manual { background: #fff; border: 1px solid #91caff; }
+.payroll-totals td { font-weight: 700; background: #fafafa; }
+.payroll-archive-year { margin: 0.75rem 0; border: 1px solid var(--fa-border); border-radius: 10px; padding: 0.65rem 0.85rem; }
+.payroll-archive-year summary { cursor: pointer; font-weight: 700; color: var(--fa-navy); display: flex; gap: 0.75rem; align-items: center; }
+.payroll-archive-months { list-style: none; padding: 0.5rem 0 0; margin: 0; display: grid; gap: 0.35rem; }
+.payroll-archive-months li { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
+.hr-dept-count { margin-left: 0.4rem; background: #e6f4ff; color: #0958d9; border-radius: 999px; padding: 0.05rem 0.45rem; font-size: 0.72rem; }
+.ec-kelishish-wrap { display: inline-grid; justify-items: center; gap: 0.15rem; }
+.ec-jarayonda { color: #cf1322; font-weight: 700; font-size: 0.75rem; }
+.ec-actions-kelishish { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-start; }
+@media (max-width: 720px) {
+  .payroll-sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+  }
+}
+
+.payroll-excel-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.payroll-import-label { cursor: pointer; margin: 0; font-weight: 600; }
+.payroll-import-label input { display: none; }
+
+/* Windows-style month calendar (HR payroll) */
+.win-cal-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 420px) 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+.win-cal {
+  background: #fff;
+  border: 1px solid var(--fa-border);
+  border-radius: 12px;
+  padding: 0.85rem 1rem 1rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.win-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+.win-cal-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--fa-navy);
+}
+.win-cal-nav {
+  width: 2rem;
+  height: 2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--fa-border);
+  color: var(--fa-navy);
+  text-decoration: none;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.win-cal-nav:hover { background: #f0f5ff; }
+.win-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.25rem;
+  margin-bottom: 0.35rem;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--fa-muted);
+  text-transform: uppercase;
+}
+.win-cal-weekdays .is-weekend-label { color: #c41d7f; }
+.win-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.3rem;
+}
+.win-cal-day {
+  aspect-ratio: 1;
+  min-height: 2.6rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  margin: 0;
+  background: #f7f9fc;
+  user-select: none;
+}
+.win-cal-day.is-empty {
+  background: transparent;
+  cursor: default;
+  pointer-events: none;
+}
+.win-cal-day .win-cal-check { position: absolute; opacity: 0; pointer-events: none; }
+.win-cal-num {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--fa-navy);
+}
+.win-cal-day.is-weekend {
+  background: #fafafa;
+}
+.win-cal-day.is-weekend .win-cal-num,
+.win-cal-day.is-sunday .win-cal-num { color: #cf1322; }
+.win-cal-day.is-work:hover { background: #e6f4ff; border-color: #91caff; }
+.win-cal-day.is-extra {
+  background: #fff7e6;
+  border-color: #ffc069;
+}
+.win-cal-day.is-extra .win-cal-num { color: #ad6800; font-weight: 800; }
+.win-cal-day.is-today {
+  box-shadow: inset 0 0 0 2px var(--fa-primary);
+}
+.win-cal-day.is-today .win-cal-num { color: var(--fa-primary); }
+.win-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-top: 0.85rem;
+  font-size: 0.78rem;
+  color: var(--fa-muted);
+}
+.win-cal-legend i {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+  margin-right: 0.3rem;
+  vertical-align: -1px;
+}
+.lg-work { background: #f7f9fc; border: 1px solid #d9e2ec; }
+.lg-weekend { background: #fafafa; border: 1px solid #f0f0f0; }
+.lg-extra { background: #fff7e6; border: 1px solid #ffc069; }
+.lg-today { background: #fff; box-shadow: inset 0 0 0 2px var(--fa-primary); }
+.win-cal-stats h3 { margin: 0 0 0.75rem; color: var(--fa-navy); }
+.win-cal-stats .btn { margin-top: 0.75rem; }
+@media (max-width: 900px) {
+  .win-cal-layout { grid-template-columns: 1fr; }
+}
+
+.sick-pdf-cell { min-width: 11rem; }
+.sick-pdf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+.sick-attach-btn { margin: 0; cursor: pointer; font-weight: 600; }
+.sick-attach-btn input { display: none; }
+.sick-pdf-icon {
+  display: inline-flex;
+  width: 1.75rem;
+  height: 1.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #91caff;
+  border-radius: 6px;
+  color: var(--fa-primary);
+  text-decoration: none;
+  background: #fff;
+}
+.sick-pdf-icon:hover { background: #e6f4ff; }
+.sick-pdf-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #389e0d;
+  background: #f6ffed;
+  border: 1px solid #b7eb8f;
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
+}
+.sick-file-name {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.72rem;
+  color: var(--fa-muted);
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.th-group { text-align: center !important; background: #d6e4ff !important; }
+.aid-type-cell { min-width: 20rem; }
+.aid-type-select {
+  min-width: 19rem !important;
+  max-width: 26rem;
+  width: 100%;
+  padding: 0.35rem 1.75rem 0.35rem 0.55rem;
+  border: 1px solid #5b8def;
+  border-radius: 6px;
+  background-color: #fff;
+  color: #1a2b4a;
+  font-size: 0.82rem;
+  line-height: 1.25;
+  white-space: normal;
+  cursor: pointer;
+}

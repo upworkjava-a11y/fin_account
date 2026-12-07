@@ -1,0 +1,35 @@
+{% include 'hr/_hr_mode_tabs.html' %}
+
+<div class="payroll-toolbar">
+  <form method="get" class="payroll-year-form" id="payrollYearForm">
+    <label class="payroll-year-label">Yil
+      <select name="year" onchange="this.form.submit()">
+        {% for y in years %}
+          <option value="{{ y }}" {% if not archive_mode and year == y %}selected{% endif %}>{{ y }}</option>
+        {% endfor %}
+        <option value="archive" {% if archive_mode %}selected{% endif %}>Arxivdan fayl yuklash</option>
+      </select>
+    </label>
+    {% if not archive_mode %}
+      <input type="hidden" name="section" value="{{ section }}">
+      {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+      {% if dept_id %}<input type="hidden" name="dept" value="{{ dept_id }}">{% endif %}
+    {% endif %}
+  </form>
+
+  {% if not archive_mode %}
+  <div class="payroll-months">
+    {% for m, name in months %}
+      <a class="payroll-month {% if m == month %}active{% endif %}"
+         href="?year={{ year }}&month={{ m }}&section={{ section }}{% if q %}&q={{ q }}{% endif %}{% if dept_id %}&dept={{ dept_id }}{% endif %}">{{ name }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="payroll-sections">
+    {% for key, label in sections %}
+      <a class="payroll-section {% if section == key %}active{% endif %}"
+         href="?year={{ year }}&month={{ month }}&section={{ key }}{% if q %}&q={{ q }}{% endif %}{% if dept_id %}&dept={{ dept_id }}{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>

@@ -1,0 +1,82 @@
+{% extends 'base_app.html' %}
+{% block title %}Xizmat safari — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/payroll/_chrome.html' %}
+<section class="panel-card payroll-panel">
+  {% include 'hr/payroll/_table_head.html' with title="Xizmat safari" %}
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    <input type="hidden" name="action" value="save_rows">
+    <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="section" value="trip">
+    <div class="hr-table-scroll"><table class="data-table payroll-table">
+      <thead><tr>
+        <th>T/R</th><th>Xodim</th><th>Bo‘lim</th><th>Lavozim</th><th>JShShIR</th>
+        <th>Boshlanish</th><th>Tugash</th><th>Safar kunlari</th><th>Manzil</th><th>Maqsad</th>
+        <th>Sutkalik</th><th>Yo‘l</th><th>Turar joy</th><th>Boshqa</th><th>Avans</th><th>Jami</th>
+        <th>Xodimga to‘lanadi</th><th>Xodim qaytaradi</th><th>Buyruq</th>
+        <th>Hujjatlar (PDF)</th>
+      </tr></thead>
+      <tbody>
+        {% for item in lined %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td class="cell-auto">{{ item.snap.full_name }}</td>
+          <td class="cell-auto">{{ item.snap.department_name }}</td>
+          <td class="cell-auto">{{ item.snap.position }}</td>
+          <td class="cell-auto">{{ item.snap.pinfl }}</td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_start" value="{{ item.v.start }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_end" value="{{ item.v.end }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_days" value="{{ item.v.days }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_place" value="{{ item.v.place }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_purpose" value="{{ item.v.purpose }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_per_diem" value="{{ item.v.per_diem }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_travel" value="{{ item.v.travel }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_hotel" value="{{ item.v.hotel }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_other" value="{{ item.v.other }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_advance" value="{{ item.v.advance }}"></td>
+          <td class="cell-auto">{{ item.v.total_cost }}</td>
+          <td class="cell-auto">{{ item.v.pay_to_emp }}</td>
+          <td class="cell-auto">{{ item.v.emp_returns }}</td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_order" value="{{ item.v.order }}"></td>
+          <td class="sick-pdf-cell">
+            <div class="sick-pdf-actions">
+              {% if item.row.attachment %}
+                <a class="sick-pdf-icon" href="{% url 'hr_payroll_attachment_view' item.row.pk %}" target="_blank" rel="noopener" title="Ko‘rish">👁</a>
+                <a class="sick-pdf-icon" href="{% url 'hr_payroll_attachment' item.row.pk %}" title="Yuklab olish">⬇</a>
+                <label class="btn btn-outline btn-sm sick-attach-btn" title="Boshqa PDF">
+                  📎
+                  <input type="file" name="row_{{ item.row.pk }}_attachment" accept=".pdf,application/pdf" hidden>
+                </label>
+              {% else %}
+                <label class="btn btn-outline btn-sm sick-attach-btn">
+                  Biriktirish
+                  <input type="file" name="row_{{ item.row.pk }}_attachment" accept=".pdf,application/pdf" hidden>
+                </label>
+              {% endif %}
+            </div>
+            <span class="sick-file-name"></span>
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="20">Xodimlar yo‘q.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <p class="hint">Xizmat safari hujjatlarini PDF qilib biriktiring, so‘ng Saqlash.</p>
+    <div class="payroll-footer"><span>Jami: {{ total_count }} ta xodim</span>
+      <span class="payroll-legend"><span class="legend-auto"></span> Avtomatik ma’lumotlar
+        <span class="legend-manual"></span> Qo‘lda kiritiladigan maydonlar</span>
+      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button></div>
+  </form>
+</section>
+<script>
+(function () {
+  document.querySelectorAll('.sick-attach-btn input[type=file]').forEach(input => {
+    input.addEventListener('change', () => {
+      const label = input.closest('td')?.querySelector('.sick-file-name');
+      if (label) label.textContent = input.files?.[0]?.name || '';
+    });
+  });
+})();
+</script>
+{% endblock %}

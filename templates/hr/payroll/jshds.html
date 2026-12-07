@@ -1,0 +1,44 @@
+{% extends 'base_app.html' %}
+{% block title %}JShDS forma — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/payroll/_chrome.html' %}
+<section class="panel-card payroll-panel">
+  {% include 'hr/payroll/_table_head.html' with title="JShDS forma" %}
+  <div class="hr-table-scroll"><table class="data-table payroll-table">
+    <thead><tr>
+      <th>T/R</th><th>Xodim</th><th>Lavozim</th><th>JShShIR</th>
+      <th>Ish o‘rni sana</th><th>Jismoniy shaxs turi</th><th>Holat</th><th>Shartnoma</th>
+      <th>Stavka</th><th>Ish o‘rni turi</th>
+      <th>YTD daromad</th><th>Davr daromadi</th>
+      <th>JShDS jami</th><th>JShDS davr</th>
+      <th>Imtiyozlar</th>
+    </tr></thead>
+    <tbody>
+      {% for item in lined %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td class="cell-auto">{{ item.snap.full_name }}</td>
+        <td class="cell-auto">{{ item.snap.position }}</td>
+        <td class="cell-auto">{{ item.snap.pinfl }}</td>
+        <td class="cell-auto">{{ item.v.workplace_created }}</td>
+        <td class="cell-auto">{{ item.v.person_type }}</td>
+        <td class="cell-auto">{{ item.v.status_in_period }}</td>
+        <td class="cell-auto">{{ item.v.contract_type }}</td>
+        <td class="cell-auto">{{ item.v.stavka }}</td>
+        <td class="cell-auto">{{ item.v.workplace_type }}</td>
+        <td class="cell-auto">{{ item.v.ytd_income }}</td>
+        <td class="cell-auto">{{ item.v.period_income }}</td>
+        <td class="cell-auto">{{ item.v.jshds_total }}</td>
+        <td class="cell-auto">{{ item.v.jshds_period }}</td>
+        <td class="cell-auto">{% if item.v.privileges %}{{ item.v.privileges|length }}{% else %}—{% endif %}</td>
+      </tr>
+      {% empty %}<tr><td colspan="15">Xodimlar yo‘q.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <p class="hint">YTD yil boshidan; hisobot davri — tanlangan oy. Summalar so‘mda. Imtiyozlar 2+ bo‘lsa diapazon kengayadi.</p>
+  <div class="payroll-footer"><span>Jami: {{ total_count }} ta xodim</span>
+    <span class="payroll-legend"><span class="legend-auto"></span> Avtomatik ma’lumotlar</span></div>
+</section>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends 'base_app.html' %}
+{% block title %}Xodim ma’lumoti — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/payroll/_chrome.html' %}
+<section class="panel-card payroll-panel">
+  {% include 'hr/payroll/_table_head.html' with title="Xodim ma’lumoti" %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_snapshot">
+    <input type="hidden" name="year" value="{{ year }}">
+    <input type="hidden" name="month" value="{{ month }}">
+    <div class="hr-table-scroll">
+      <table class="data-table payroll-table">
+        <thead>
+          <tr>
+            <th>T/R</th><th>Xodim nomi</th><th>Lavozimi</th><th>Bo‘linma nomi</th><th>JShShIR</th>
+            <th>Ish o‘rni tashkil qilingan sana</th><th>Kod</th><th>Holat</th><th>Shartnoma</th><th>Stavka</th>
+            <th>Ish turi</th><th>Haftasiga ish kuni</th><th>Belgilangan maosh</th>
+            <th>O‘rtacha oylik</th><th>O‘rtacha kunlik</th><th>Sug‘urta staji (oy)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in rows %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td class="cell-auto">{{ s.full_name }}</td>
+            <td class="cell-auto">{{ s.position }}</td>
+            <td class="cell-auto">{{ s.department_name }}</td>
+            <td class="cell-auto">{{ s.pinfl }}</td>
+            <td class="cell-auto">{% if s.workplace_created %}{{ s.workplace_created|date:"d.m.Y" }}{% else %}—{% endif %}</td>
+            <td class="cell-auto">{{ s.person_type_code }}</td>
+            <td class="cell-auto">{{ s.status_code }}</td>
+            <td class="cell-auto">{{ s.contract_type_code }}</td>
+            <td class="cell-auto">{{ s.stavka }}</td>
+            <td>
+              <select class="cell-manual" name="snap_{{ s.pk }}_work_type">
+                {% for val, label in work_choices %}
+                  <option value="{{ val }}" {% if s.work_type == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <select class="cell-manual" name="snap_{{ s.pk }}_week_days">
+                {% for val, label in week_choices %}
+                  <option value="{{ val }}" {% if s.week_days == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td><input class="cell-manual" name="snap_{{ s.pk }}_salary" value="{{ s.salary_amount }}"></td>
+            <td><input class="cell-manual" name="snap_{{ s.pk }}_avg_monthly" value="{{ s.avg_monthly }}"></td>
+            <td><input class="cell-manual" name="snap_{{ s.pk }}_avg_daily" value="{{ s.avg_daily }}"></td>
+            <td><input class="cell-manual" name="snap_{{ s.pk }}_insurance" value="{{ s.insurance_tenure_months }}"></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="16">Xodimlar yo‘q.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="payroll-footer">
+      <span>Jami: {{ total_count }} ta xodim</span>
+      <span class="payroll-legend"><span class="legend-auto"></span> Avtomatik ma’lumotlar
+        <span class="legend-manual"></span> Qo‘lda kiritiladigan maydonlar</span>
+      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -67,6 +67,7 @@ def step_list(form_type: int):
 
 
 def org_profile() -> dict:
+    """Company profile for contracts — director comes from Tashkilot ma'lumotlari (ORG_DATA)."""
     base = {
         'name': '"XUMO STOMA SERVIS" XUSUSIY KORXONA',
         'director': 'ATAJANOV MANSUR RAXIMOVICH',
@@ -74,6 +75,17 @@ def org_profile() -> dict:
         'phone': '+998 90 648-02-28',
         'tin': '206964516',
     }
+    try:
+        from organization.views import ORG_DATA
+
+        if ORG_DATA.get('name'):
+            base['name'] = ORG_DATA['name']
+        if ORG_DATA.get('director'):
+            base['director'] = ORG_DATA['director']
+        if ORG_DATA.get('stir'):
+            base['tin'] = ORG_DATA['stir']
+    except Exception:
+        pass
     base.update(getattr(settings, 'HR_ORG_PROFILE', {}) or {})
     return base
 

@@ -1,0 +1,41 @@
+{% with title=title|default:"" %}
+<div class="payroll-panel-head">
+  <h2>{{ title }} — {{ month_name }} {{ year }}</h2>
+  <div class="payroll-excel-actions">
+    <form method="post" class="inline-form">{% csrf_token %}
+      <input type="hidden" name="year" value="{{ year }}">
+      <input type="hidden" name="month" value="{{ month }}">
+      <input type="hidden" name="section" value="{{ section }}">
+      <button class="btn btn-outline btn-sm" name="action" value="template" type="submit">Excel shablonni yuklash</button>
+      {% if section == 'jshds' %}
+        <button class="btn btn-outline btn-sm" name="action" value="export" type="submit">Excelga eksport</button>
+      {% endif %}
+    </form>
+    {% if section != 'jshds' %}
+    <form method="post" enctype="multipart/form-data" class="inline-form payroll-import-form">{% csrf_token %}
+      <input type="hidden" name="year" value="{{ year }}">
+      <input type="hidden" name="month" value="{{ month }}">
+      <input type="hidden" name="section" value="{{ section }}">
+      <input type="hidden" name="action" value="import">
+      <label class="btn btn-outline btn-sm payroll-import-label">
+        Excel faylni import qilish
+        <input type="file" name="excel_file" accept=".xlsx,.xls" hidden onchange="this.form.submit()">
+      </label>
+    </form>
+    {% endif %}
+  </div>
+</div>
+<form method="get" class="payroll-filters">
+  <input type="hidden" name="year" value="{{ year }}">
+  <input type="hidden" name="month" value="{{ month }}">
+  <input type="hidden" name="section" value="{{ section }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="Xodimni qidirish...">
+  <select name="dept">
+    <option value="">Bo‘lim: Barchasi</option>
+    {% for d in departments %}
+      <option value="{{ d.id }}" {% if dept_id == d.id %}selected{% endif %}>{{ d.name_uz }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn-primary btn-sm" type="submit">Qidirish</button>
+</form>
+{% endwith %}

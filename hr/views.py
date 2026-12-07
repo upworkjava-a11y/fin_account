@@ -22,6 +22,7 @@ from .models import (
     Workplace,
     ensure_hr_seed,
 )
+from .payroll import department_tree
 from .services import (
     as_pk,
     format_date,
@@ -131,17 +132,8 @@ def personnel_card(request):
         if dept_pk:
             selected = Department.objects.filter(pk=dept_pk).first() or selected
 
+    # Dismissed cards live only in Arxiv kartochkalar (HR3 T5).
     dismissed = Employee.objects.none()
-    if selected and not any([q_pinfl, q_first, q_last, q_middle, q_position]):
-        dismissed = (
-            Employee.objects.filter(
-                workplace__department=selected,
-                status=Employee.STATUS_DISMISSED,
-                dismissed_at__year=date.today().year,
-            )
-            .select_related('workplace')
-            .order_by('-dismissed_at')
-        )
 
     positions = (
         Workplace.objects.order_by('title_uz')
@@ -154,6 +146,7 @@ def personnel_card(request):
         'hr/personnel_card.html',
         {
             'departments': departments,
+            'dept_tree': department_tree(departments),
             'selected_dept': selected,
             'workplaces': workplaces,
             'dismissed': dismissed,
@@ -237,6 +230,30 @@ def department_form(request, pk=None):
             'hr_mode': 'cards',
         },
     )
+
+
+@require_http_methods(['POST'])
+def department_close(request, pk):
+    """Close/delete a department only when empty (HR3 T2)."""
+    department = get_object_or_404(Department, pk=pk)
+    if department.is_none:
+        if department.children.exists():
+            messages.error(request, "Bolimlar soni to‘liq nol bo‘lsagina bo‘linmani yopish mumkin.")
+            return redirect('hr_employees')
+        messages.error(request, "Asosiy “Bo‘linma mavjud emas” yozuvini o‘chirib bo‘lmaydi.")
+        return redirect('hr_employees')
+    if department.employee_count:
+        messages.error(request, "Bo‘limda ishchilar to‘liq nol bo‘lsagina yopish mumkin.")
+        return redirect(f"{reverse('hr_employees')}?dept={department.pk}")
+    if department.children.exists():
+        messages.error(request, "Avval ichki bo‘limlarni yoping.")
+        return redirect(f"{reverse('hr_employees')}?dept={department.pk}")
+    parent_id = department.parent_id
+    department.delete()
+    messages.success(request, "Bo‘lim yopildi.")
+    if parent_id:
+        return redirect(f"{reverse('hr_employees')}?dept={parent_id}")
+    return redirect('hr_employees')
 
 
 @require_http_methods(['GET', 'POST'])
@@ -667,25 +684,6 @@ def workplace_delete(request, workplace_id):
         workplace.delete()
         messages.success(request, "Ish o‘rni o‘chirildi.")
     return redirect(f"{reverse('hr_employees')}?dept={dept_id}")
-
-
-@require_safe
-def payroll(request):
-    _seed(request)
-    employees = Employee.objects.select_related('workplace').filter(
-        workplace__status=Workplace.STATUS_OCCUPIED, status=Employee.STATUS_ACTIVE
-    )
-    rows = []
-    for emp in employees:
-        salary = emp.workplace.salary_display
-        rows.append(
-            {
-                'fio': emp.full_name,
-                'salary': salary,
-                'status': 'Aktiv',
-            }
-        )
-    return render(request, 'hr/payroll.html', {'employees': rows, 'hr_mode': 'payroll'})
 
 
 @require_safe

@@ -117,11 +117,13 @@ class HrModuleTests(TestCase):
         self.assertContains(listing, 'Bo‘lim nomini qidirish')
         self.assertContains(listing, reverse('hr_workplace_edit', args=[seat.id]))
 
-    def test_payroll_tab_has_no_invented_table(self):
+    def test_payroll_tab_opens_summary(self):
         page = self.client.get(reverse('hr_payroll'))
+        self.assertEqual(page.status_code, 200)
         self.assertContains(page, 'Maosh hisoblash / tabel')
-        self.assertContains(page, 'Maydonlari hali belgilanmagan')
-        self.assertNotContains(page, 'hr_orders')
+        self.assertContains(page, 'Maosh jami hisobi')
+        self.assertContains(page, 'Tabel')
+        self.assertContains(page, 'JShDS forma')
 
 
 class HireFlowTests(TestCase):
@@ -545,6 +547,7 @@ class EmployeeCardTests(TestCase):
 
     @override_settings()
     def test_archive_rules(self):
+        """Dismissed cards move to Arxiv immediately (HR3 T5)."""
         reason = T.DISMISSAL_REASONS[0]
         self.client.post(
             self.url,
@@ -552,24 +555,97 @@ class EmployeeCardTests(TestCase):
              'order_date': '20.11.2026', 'reason': reason},
         )
         self.emp.refresh_from_db()
-        year = date.today().year
-        self.emp.dismissed_at = date(year, 1, 15)
-        self.emp.save()
-        listing = self.client.get(f"{reverse('hr_employees')}?dept={self.seat.department_id}")
-        self.assertContains(listing, 'Ishdan bo‘shagan')
-        archive = self.client.get(reverse('hr_archive'))
-        self.assertNotContains(archive, self.emp.last_name)
-        self.emp.dismissed_at = date(year - 1, 12, 20)
-        self.emp.save()
         listing = self.client.get(f"{reverse('hr_employees')}?dept={self.seat.department_id}")
         self.assertNotContains(listing, f'{self.emp.last_name} {self.emp.first_name}')
         archive = self.client.get(reverse('hr_archive'))
         self.assertContains(archive, self.emp.last_name)
+        self.assertContains(archive, 'Arxiv kartochkalar')
 
     def test_search_by_pinfl_finds_active_employee(self):
         page = self.client.get(reverse('hr_employees'), {'pinfl': UZ_PERSON['pinfl']})
         self.assertContains(page, 'Karimova')
         self.assertContains(page, self.url)
+
+
+class Hr3PayrollAndArchiveTests(TestCase):
+    def setUp(self):
+        ensure_hr_seed()
+        self.client = eri_client()
+
+    def test_payroll_sections_and_archive_year_mode(self):
+        page = self.client.get(reverse('hr_payroll'))
+        self.assertContains(page, 'Maosh jami hisobi')
+        self.assertContains(page, 'Xodim ma’lumoti')
+        self.assertContains(page, 'Kalendar')
+        for section in ('employee', 'calendar', 'tabel', 'leave', 'sick', 'trip', 'bonus', 'aid', 'tax', 'deduct', 'jshds'):
+            resp = self.client.get(reverse('hr_payroll'), {'section': section})
+            self.assertEqual(resp.status_code, 200, section)
+        archive = self.client.get(reverse('hr_payroll'), {'year': 'archive'})
+        self.assertContains(archive, 'Arxivlangan hisob-kitoblar')
+        self.assertContains(archive, 'Yillik ZIPni yuklab olish')
+
+    def test_department_tree_has_nested_children(self):
+        page = self.client.get(reverse('hr_employees'))
+        self.assertContains(page, 'Hamshiralar')
+        self.assertContains(page, 'Tish doktorlar')
+        self.assertContains(page, 'Arxiv kartochkalar')
+
+    def test_pinfl_restore_keeps_same_card(self):
+        from .doc_utils import create_employee_from_stored
+
+        seat = Workplace.objects.filter(status=Workplace.STATUS_VACANT).first()
+        emp = create_employee_from_stored(
+            seat,
+            {
+                'citizenship': 'uz',
+                'passport_series': 'AA',
+                'passport_number': '1111111',
+                'pinfl': '35555555555999',
+                'last_name': 'Testov',
+                'first_name': 'Ali',
+                'middle_name': '',
+                'birth_date': '01.01.1990',
+                'gender': 'male',
+            },
+            date(2024, 1, 1),
+        )
+        emp.status = Employee.STATUS_DISMISSED
+        emp.dismissed_at = date(2025, 1, 1)
+        emp.save()
+        seat2 = Workplace.objects.filter(status=Workplace.STATUS_VACANT).exclude(pk=seat.pk).first()
+        restored = create_employee_from_stored(
+            seat2,
+            {
+                'citizenship': 'uz',
+                'passport_series': 'AA',
+                'passport_number': '1111111',
+                'pinfl': '35555555555999',
+                'last_name': 'Testov',
+                'first_name': 'Ali',
+                'middle_name': 'Yangilangan',
+                'birth_date': '01.01.1990',
+                'gender': 'male',
+            },
+            date(2026, 2, 1),
+        )
+        self.assertEqual(restored.pk, emp.pk)
+        self.assertEqual(restored.status, Employee.STATUS_ACTIVE)
+        self.assertEqual(restored.middle_name, 'Yangilangan')
+
+    def test_econtract_preview_has_saqlash_and_disabled_kelishish(self):
+        seat = Workplace.objects.filter(status=Workplace.STATUS_VACANT).first()
+        self.client.post(
+            reverse('hr_hire', args=[seat.id]),
+            dict(UZ_PERSON, hire_mode='electronic', pinfl='35555555555777'),
+        )
+        self.client.post(reverse('hr_hire_eform', args=[seat.id]), {'form_type': 1})
+        for i, key in enumerate(STEP_KEYS[1], 1):
+            self.client.post(reverse('hr_econtract_step', args=[seat.id, i]), step_post(key, 1))
+        preview = self.client.get(reverse('hr_econtract_preview', args=[seat.id]))
+        self.assertContains(preview, 'Saqlash')
+        self.assertContains(preview, 'Xodim bilan kelishish')
+        self.assertContains(preview, 'Jarayonda')
+        self.assertContains(preview, 'disabled')
 
 
 class Hr2ExtrasTests(TestCase):

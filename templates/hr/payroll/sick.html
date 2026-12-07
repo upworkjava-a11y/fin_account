@@ -1,0 +1,76 @@
+{% extends 'base_app.html' %}
+{% block title %}Vaqtincha mehnatga layoqatsizlik — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/payroll/_chrome.html' %}
+<section class="panel-card payroll-panel">
+  {% include 'hr/payroll/_table_head.html' with title="Vaqtincha mehnatga layoqatsizlik" %}
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    <input type="hidden" name="action" value="save_rows">
+    <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="section" value="sick">
+    <div class="hr-table-scroll"><table class="data-table payroll-table">
+      <thead><tr>
+        <th>T/R</th><th>Xodim</th><th>Bo‘lim</th><th>Lavozim</th><th>JShShIR</th>
+        <th>Sug‘urta staji (oy)</th><th>O‘rtacha oylik</th><th>O‘rtacha kunlik</th>
+        <th>Kasallik varaqasi №</th><th>Boshlangan</th><th>Tugagan</th>
+        <th>Kalendar kunlari</th><th>Nafaqa kunlari</th><th>Imtiyoz</th><th>%</th>
+        <th>Kasallik varaqasi (PDF)</th>
+        <th>Ish beruvchi</th><th>Davlat jamg‘armasi</th><th>Jami nafaqa</th>
+      </tr></thead>
+      <tbody>
+        {% for item in lined %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td class="cell-auto">{{ item.snap.full_name }}</td>
+          <td class="cell-auto">{{ item.snap.department_name }}</td>
+          <td class="cell-auto">{{ item.snap.position }}</td>
+          <td class="cell-auto">{{ item.snap.pinfl }}</td>
+          <td class="cell-auto">{{ item.v.insurance_months }}</td>
+          <td class="cell-auto">{{ item.v.avg_monthly }}</td>
+          <td class="cell-auto">{{ item.v.avg_daily }}</td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_sheet_number" value="{{ item.v.sheet_number }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_start" value="{{ item.v.start }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_end" value="{{ item.v.end }}"></td>
+          <td class="cell-auto">{{ item.v.calendar_days }}</td>
+          <td class="cell-auto">{{ item.v.benefit_days }}</td>
+          <td class="cell-auto">{{ item.v.privilege }}</td>
+          <td class="cell-auto">{{ item.v.percent }}</td>
+          <td class="sick-pdf-cell">
+            <div class="sick-pdf-actions">
+              <label class="btn btn-outline btn-sm sick-attach-btn">
+                📎 Biriktirish
+                <input type="file" name="row_{{ item.row.pk }}_attachment" accept=".pdf,application/pdf" hidden>
+              </label>
+              {% if item.row.attachment %}
+                <a class="sick-pdf-icon" href="{% url 'hr_payroll_attachment' item.row.pk %}" title="Yuklab olish">⬇</a>
+                <a class="sick-pdf-icon" href="{% url 'hr_payroll_attachment_view' item.row.pk %}" target="_blank" rel="noopener" title="Ko‘rish">👁</a>
+                <span class="sick-pdf-name" title="{{ item.row.attachment.name }}">PDF</span>
+              {% endif %}
+            </div>
+            <span class="sick-file-name" data-for="row_{{ item.row.pk }}_attachment"></span>
+          </td>
+          <td class="cell-auto">{{ item.v.employer_share }}</td>
+          <td class="cell-auto">{{ item.v.state_share }}</td>
+          <td class="cell-auto">{{ item.v.total }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="19">Xodimlar yo‘q.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <p class="hint">Sug‘urta staji xodim kartochkasidan olinadi. Kasallik varaqasini PDF qilib biriktiring, so‘ng Saqlash.</p>
+    <div class="payroll-footer"><span>Jami: {{ total_count }} ta xodim</span>
+      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button></div>
+  </form>
+</section>
+<script>
+(function () {
+  document.querySelectorAll('.sick-attach-btn input[type=file]').forEach(input => {
+    input.addEventListener('change', () => {
+      const label = input.closest('td')?.querySelector('.sick-file-name');
+      if (label) label.textContent = input.files?.[0]?.name || '';
+    });
+  });
+})();
+</script>
+{% endblock %}

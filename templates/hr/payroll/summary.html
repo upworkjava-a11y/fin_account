@@ -1,0 +1,75 @@
+{% extends 'base_app.html' %}
+{% block title %}Maosh jami hisobi — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/payroll/_chrome.html' %}
+<section class="panel-card payroll-panel">
+  {% include 'hr/payroll/_table_head.html' with title="Maosh jami hisobi" %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_rows">
+    <input type="hidden" name="year" value="{{ year }}">
+    <input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="section" value="summary">
+    <div class="hr-table-scroll">
+      <table class="data-table payroll-table">
+        <thead>
+          <tr>
+            <th>T/R</th><th>Xodim nomi</th><th>Bo‘lim nomi</th><th>Lavozimi</th><th>JShShIR</th>
+            <th>Boshlang‘ich qarz</th><th>Tabel asosidagi maosh</th><th>Ta’til</th><th>VML/nafaqa</th>
+            <th>Xizmat safari</th><th>Ustama/mukofot</th><th>Moddiy yordam</th><th>Bo‘nak</th>
+            <th>Jami hisoblangan daromad</th><th>JShDS %</th><th>JShDS</th><th>INPS</th>
+            <th>Boshqa ushlanmalar</th><th class="col-pay">To‘lovga</th><th>Oy oxiri qarz</th><th>To‘langan summa</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in lined %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ item.snap.full_name|default:item.row.employee.full_name }}</td>
+            <td>{{ item.snap.department_name|default:item.row.employee.workplace.department.name_uz }}</td>
+            <td>{{ item.snap.position|default:item.row.employee.workplace.title_uz }}</td>
+            <td>{{ item.snap.pinfl|default:item.row.employee.pinfl }}</td>
+            <td class="cell-auto">{{ item.v.opening_debt }}</td>
+            <td class="cell-auto">{{ item.v.base_salary }}</td>
+            <td class="cell-auto">{{ item.v.leave_pay }}</td>
+            <td class="cell-auto">{{ item.v.sick_pay }}</td>
+            <td class="cell-auto">{{ item.v.trip_pay }}</td>
+            <td class="cell-auto">{{ item.v.bonus }}</td>
+            <td class="cell-auto">{{ item.v.aid }}</td>
+            <td class="cell-auto">{{ item.v.advance }}</td>
+            <td class="cell-auto">{{ item.v.total_income }}</td>
+            <td class="cell-auto">{{ item.v.jshds_pct }}</td>
+            <td class="cell-auto">{{ item.v.jshds }}</td>
+            <td class="cell-auto">{{ item.v.inps }}</td>
+            <td class="cell-auto">{{ item.v.other_deduct }}</td>
+            <td class="cell-auto col-pay">{{ item.v.to_pay }}</td>
+            <td class="cell-auto">{{ item.v.closing_debt }}</td>
+            <td><input class="cell-manual" name="row_{{ item.row.pk }}_paid" value="{{ item.v.paid }}"></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="21">Xodimlar yo‘q.</td></tr>
+          {% endfor %}
+          {% if lined %}
+          <tr class="payroll-totals">
+            <td colspan="5">Jami</td>
+            <td></td>
+            <td>{{ totals.base_salary }}</td><td>{{ totals.leave_pay }}</td><td>{{ totals.sick_pay }}</td>
+            <td>{{ totals.trip_pay }}</td><td>{{ totals.bonus }}</td><td>{{ totals.aid }}</td><td>{{ totals.advance }}</td>
+            <td>{{ totals.total_income }}</td><td></td><td>{{ totals.jshds }}</td><td>{{ totals.inps }}</td>
+            <td>{{ totals.other_deduct }}</td><td class="col-pay">{{ totals.to_pay }}</td><td></td><td>{{ totals.paid }}</td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    <div class="payroll-footer">
+      <span>Jami: {{ total_count }} ta xodim</span>
+      <span class="payroll-legend"><span class="legend-auto"></span> Avtomatik ma’lumotlar
+        <span class="legend-manual"></span> Qo‘lda kiritiladigan maydonlar</span>
+      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

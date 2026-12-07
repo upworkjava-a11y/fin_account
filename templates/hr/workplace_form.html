@@ -1,5 +1,5 @@
 {% extends 'base_app.html' %}
-{% block title %}{{ t.hr_workplace_create }} — {{ t.brand }}{% endblock %}
+{% block title %}{% if workplace %}Ish joyini tahrirlash{% else %}{{ t.hr_workplace_create }}{% endif %} — {{ t.brand }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t.mod_hr }}</h1>
 <p class="page-sub">{{ t.hr_module_sub }}</p>

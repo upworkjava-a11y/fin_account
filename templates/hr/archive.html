@@ -2,9 +2,8 @@
 {% block title %}Arxiv kartochkalar — {{ t.brand }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t.mod_hr }}</h1>
-<p class="page-sub">Arxiv kartochkalar — {{ year }}-yildan oldin ishdan bo‘shaganlar</p>
+<p class="page-sub">Ishdan bo‘shagan xodimlar kartochkalari (darhol arxiv)</p>
 {% include 'hr/_hr_mode_tabs.html' %}
-<p><a class="hr-back" href="{% url 'hr_employees' %}">← {{ t.hr_back }}</a></p>
 
 <div class="panel-card">
   <table class="data-table">
@@ -19,11 +18,11 @@
         <td>{{ e.pinfl }}</td>
         <td>{{ e.workplace.department.name_uz }}</td>
         <td>{{ e.workplace.title_uz }}</td>
-        <td>{{ e.dismissed_at|date:"d.m.Y" }}</td>
+        <td>{% if e.dismissed_at %}{{ e.dismissed_at|date:"d.m.Y" }}{% else %}—{% endif %}</td>
         <td><a class="btn btn-outline btn-sm" href="{% url 'hr_employee_card' e.id %}">👁</a></td>
       </tr>
       {% empty %}
-      <tr><td colspan="7">Arxivda kartochkalar yo‘q. Ishdan bo‘shagan xodimlar joriy yil oxirigacha bo‘limda saqlanadi, keyin shu yerga o‘tadi.</td></tr>
+      <tr><td colspan="7">Arxivda kartochkalar yo‘q.</td></tr>
       {% endfor %}
     </tbody>
   </table>

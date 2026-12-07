@@ -275,7 +275,8 @@ def econtract_preview(request, workplace_id):
         if action == 'draft':
             messages.success(request, 'Shartnoma qoralama sifatida saqlandi. Ish o‘rni qatoridagi “Qoralamani davom ettirish” tugmasi orqali davom ettirishingiz mumkin.')
             return redirect(f"{reverse('hr_employees')}?dept={workplace.department_id}")
-        if action == 'send':
+        # HR3: "Saqlash" persists card + PDFs while my.mehnat.uz "Xodim bilan kelishish" stays disabled.
+        if action in ('save', 'send'):
             blocked = guest_stop(request, reverse('hr_econtract_preview', args=[workplace_id]))
             if blocked:
                 return blocked
@@ -289,14 +290,14 @@ def econtract_preview(request, workplace_id):
             if contract_date and order_date and order_date < contract_date:
                 errors.append('Buyruq sanasi mehnat shartnomasi tuzilgan sanadan oldin bo‘lishi mumkin emas.')
             if not errors:
-                _finalize(request, workplace, stored, draft, order_form['order_number'], order_date)
+                emp = _finalize(request, workplace, stored, draft, order_form['order_number'], order_date)
                 _ec_clear(request, workplace_id)
                 _hire_clear(request, workplace_id)
                 messages.success(
                     request,
-                    'Shartnoma xodimga imzolash uchun yuborildi. Shartnoma va ishga qabul qilish buyrug‘i xodim hujjatlariga saqlandi.',
+                    'Shartnoma saqlandi. Shartnoma va ishga qabul qilish buyrug‘i xodim kartochkasiga PDF sifatida yozildi.',
                 )
-                return redirect(f"{reverse('hr_employees')}?dept={workplace.department_id}")
+                return redirect(reverse('hr_employee_card', args=[emp.pk]) + '?tab=docs')
 
     ctx = _context_base(workplace, stored)
     ctx.update({

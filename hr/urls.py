@@ -1,12 +1,13 @@
 from django.urls import path
 
-from . import employee_views, views, wizard_views
+from . import employee_views, payroll_views, views, wizard_views
 
 urlpatterns = [
     path('', views.personnel_card, name='hr_employees'),
     path('employees/', views.personnel_card, name='hr_employees_alias'),
     path('departments/new/', views.department_form, name='hr_department_new'),
     path('departments/<int:pk>/edit/', views.department_form, name='hr_department_edit'),
+    path('departments/<int:pk>/close/', views.department_close, name='hr_department_close'),
     path('workplaces/new/', views.workplace_create, name='hr_workplace_new'),
     path('workplaces/<int:workplace_id>/edit/', views.workplace_edit, name='hr_workplace_edit'),
     path('workplaces/<int:workplace_id>/', views.workplace_detail, name='hr_workplace_detail'),
@@ -26,7 +27,10 @@ urlpatterns = [
     path('documents/<int:doc_id>/delete/', employee_views.document_delete, name='hr_document_delete'),
     path('documents/<int:doc_id>/sign/', employee_views.document_sign, name='hr_document_sign'),
     path('verify/<uuid:token>/', employee_views.document_verify, name='hr_doc_verify'),
-    path('payroll/', views.payroll, name='hr_payroll'),
+    path('payroll/', payroll_views.payroll, name='hr_payroll'),
+    path('payroll/archive/<int:pk>/download/', payroll_views.payroll_archive_download, name='hr_payroll_archive_dl'),
+    path('payroll/attachment/<int:pk>/', payroll_views.payroll_attachment, {'mode': 'download'}, name='hr_payroll_attachment'),
+    path('payroll/attachment/<int:pk>/view/', payroll_views.payroll_attachment, {'mode': 'view'}, name='hr_payroll_attachment_view'),
     path('pit-social/', views.pit_social, name='hr_pit_social'),
     path('orders/', views.orders_archive, name='hr_orders'),
 ]

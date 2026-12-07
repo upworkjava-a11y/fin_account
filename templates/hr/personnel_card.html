@@ -1,4 +1,4 @@
-﻿{% extends 'base_app.html' %}
+{% extends 'base_app.html' %}
 {% block title %}{{ t.hr_cards }} — {{ t.brand }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t.mod_hr }}</h1>
@@ -56,7 +56,6 @@
       <a class="btn btn-primary btn-sm" href="{% url 'hr_department_new' %}">+ {{ t.hr_dept_create }}</a>
     </div>
     <input type="search" id="deptSearch" class="hr-dept-search" placeholder="Bo‘lim nomini qidirish...">
-    <p class="hint hr-archive-link"><a href="{% url 'hr_archive' %}">Arxiv kartochkalar →</a></p>
     <table class="data-table" id="deptTable">
       <thead>
         <tr>
@@ -67,19 +66,30 @@
         </tr>
       </thead>
       <tbody>
-        {% for d in departments %}
-        <tr class="{% if selected_dept and selected_dept.id == d.id %}is-selected{% endif %}">
+        {% for row in dept_tree %}
+        {% with d=row.dept %}
+        <tr class="{% if selected_dept and selected_dept.id == d.id %}is-selected{% endif %}" data-dept-name="{{ d.name_uz }}">
           <td>
             <a class="hr-radio-dot {% if selected_dept and selected_dept.id == d.id %}is-on{% endif %}" href="{% url 'hr_employees' %}?dept={{ d.id }}" aria-label="{{ d.name_uz }}"></a>
           </td>
-          <td><a href="{% url 'hr_employees' %}?dept={{ d.id }}">{{ d.name_uz }}</a></td>
+          <td style="padding-left: {{ row.depth|add:1 }}rem">
+            <a href="{% url 'hr_employees' %}?dept={{ d.id }}">{{ d.name_uz }}</a>
+            <span class="badge hr-dept-count">{{ d.employee_count }}</span>
+          </td>
           <td>{{ d.employee_count }}</td>
-          <td>
+          <td class="hr-row-actions">
             {% if not d.is_none %}
               <a class="btn btn-outline btn-sm" href="{% url 'hr_department_edit' d.id %}">✎</a>
             {% endif %}
+            {% if d.can_close and not d.is_none %}
+              <form method="post" action="{% url 'hr_department_close' d.id %}" onsubmit="return confirm('Bo‘limni yopishni tasdiqlaysizmi?');">
+                {% csrf_token %}
+                <button class="btn btn-outline btn-sm" type="submit" title="Yopish">✕</button>
+              </form>
+            {% endif %}
           </td>
         </tr>
+        {% endwith %}
         {% empty %}
         <tr><td colspan="4">{{ t.hr_empty }}</td></tr>
         {% endfor %}

@@ -45,9 +45,13 @@
           <a class="btn btn-outline" href="{% url 'hr_econtract_pdf' workplace.id %}">PDF sifatida saqlash</a>
           <button class="btn btn-outline" type="button" onclick="window.print()">Chop etish</button>
         </span>
-        <span class="ec-actions-right">
+        <span class="ec-actions-right ec-actions-kelishish">
           <button class="btn btn-outline" type="submit" name="action" value="draft">Qoralama sifatida saqlash</button>
-          <button class="btn btn-primary" type="submit" name="action" value="send">Xodimga imzolash uchun yuborish</button>
+          <button class="btn btn-primary" type="submit" name="action" value="save">Saqlash</button>
+          <span class="ec-kelishish-wrap">
+            <button class="btn btn-primary" type="button" disabled title="my.mehnat.uz integratsiyasi jarayonda">Xodim bilan kelishish</button>
+            <small class="ec-jarayonda">Jarayonda</small>
+          </span>
         </span>
       </div>
     </form>

@@ -74,14 +74,14 @@ class TranslationTests(TestCase):
         ru.cookies['django_language'] = 'ru'
         page = ru.get(reverse('hr_employees'))
         self.assertContains(page, 'Поиск по названию отдела...')
-        self.assertContains(page, 'Архив карточек →')
+        self.assertContains(page, 'Архив карточек')
         self.assertNotContains(page, 'Bo‘lim nomini qidirish...')
 
     def test_english_interface_translates_hr_labels(self):
         en = guest_client()
         en.cookies['django_language'] = 'en'
         page = en.get(reverse('hr_employees'))
-        self.assertContains(page, 'Card archive →')
+        self.assertContains(page, 'Card archive')
 
     def test_uzbek_interface_is_unchanged(self):
         page = guest_client().get(reverse('hr_employees'))

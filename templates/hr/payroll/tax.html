@@ -1,0 +1,45 @@
+{% extends 'base_app.html' %}
+{% block title %}Soliq hisob-kitoblari — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/payroll/_chrome.html' %}
+<section class="panel-card payroll-panel">
+  {% include 'hr/payroll/_table_head.html' with title="Soliq hisob-kitoblari" %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="save_rows">
+    <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="section" value="tax">
+    <div class="hr-table-scroll"><table class="data-table payroll-table">
+      <thead><tr>
+        <th>T/R</th><th>Xodim</th><th>Bo‘lim</th><th>Lavozim</th><th>JShShIR</th>
+        <th>Daromad</th><th>Jami stavka %</th><th>Imtiyoz</th><th>Hisoblangan soliq</th>
+        <th>YIT %</th><th>YIT</th><th>INPS majburiy</th><th>INPS ixtiyoriy</th><th>Jami ushlanma</th>
+      </tr></thead>
+      <tbody>
+        {% for item in lined %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td class="cell-auto">{{ item.snap.full_name }}</td>
+          <td class="cell-auto">{{ item.snap.department_name }}</td>
+          <td class="cell-auto">{{ item.snap.position }}</td>
+          <td class="cell-auto">{{ item.snap.pinfl }}</td>
+          <td class="cell-auto">{{ item.v.income }}</td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_rate" value="{{ item.v.rate }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_privilege_name" value="{{ item.v.privilege_name }}"></td>
+          <td class="cell-auto">{{ item.v.tax }}</td>
+          <td class="cell-auto">{{ item.v.social_rate }}</td>
+          <td class="cell-auto">{{ item.v.social }}</td>
+          <td class="cell-auto">{{ item.v.inps_mandatory }}</td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_inps_voluntary" value="{{ item.v.inps_voluntary }}"></td>
+          <td class="cell-auto">{{ item.v.total_withhold }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="14">Xodimlar yo‘q.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <p class="hint">Ijtimoiy soliq ish beruvchi tomonidan to‘lanadi; majburiy INPS JShDSga kiritiladi. Jami stavka avtomat 12%.</p>
+    <div class="payroll-footer"><span>Jami: {{ total_count }} ta xodim</span>
+      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button></div>
+  </form>
+</section>
+{% endblock %}

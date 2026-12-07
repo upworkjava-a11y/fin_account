@@ -71,6 +71,7 @@ def _form_from_instance(emp, contract, wp):
         'week_hours': data.get('week_hours', '40'),
         'leave_main': data.get('leave_main', '21'),
         'leave_extra': data.get('leave_extra', '0'),
+        'insurance_tenure_months': str(emp.insurance_tenure_months or 0),
     }
 
 
@@ -81,7 +82,7 @@ def _form_from_post(post, base):
         'passport_series', 'passport_number', 'pinfl', 'phone', 'email', 'address', 'department_id',
         'stavka', 'salary_amount', 'contract_number', 'contract_date', 'end_date', 'contract_type',
         'start_date', 'order_number', 'order_date', 'hours_mode', 'week_days', 'week_hours',
-        'leave_main', 'leave_extra',
+        'leave_main', 'leave_extra', 'insurance_tenure_months',
     ):
         if key in post:
             f[key] = (post.get(key) or '').strip()
@@ -137,6 +138,10 @@ def _save_card(emp, contract, wp, f):
     emp.passport_series = f['passport_series']
     emp.passport_number = f['passport_number']
     emp.pinfl = f['pinfl']
+    try:
+        emp.insurance_tenure_months = max(0, int(f.get('insurance_tenure_months') or 0))
+    except (TypeError, ValueError):
+        emp.insurance_tenure_months = 0
     emp.phone = f['phone']
     emp.email = f['email']
     emp.address = f['address']
@@ -234,9 +239,9 @@ def employee_card(request, employee_id):
                 _dismiss(emp, wp, contract, ddate, odate, dismiss_form)
                 messages.success(
                     request,
-                    'Xodim ishdan bo‘shatildi. Buyruq hujjatlar bo‘limiga saqlandi; karta yil oxirigacha ro‘yxatda qoladi.',
+                    'Xodim ishdan bo‘shatildi. Kartochka Arxiv kartochkalarga o‘tkazildi; ish o‘rni vakant.',
                 )
-                return redirect(reverse('hr_employee_card', args=[emp.pk]) + '?tab=docs')
+                return redirect('hr_archive')
         elif action == 'upload':
             active_tab = 'docs'
             upload = request.FILES.get('file')
@@ -393,17 +398,17 @@ def document_verify(request, token):
 
 @require_safe
 def employee_archive(request):
+    """All dismissed cards move here immediately (HR3 T5)."""
     ensure_hr_seed()
-    year = date.today().year
     employees = (
-        Employee.objects.filter(status=Employee.STATUS_DISMISSED, dismissed_at__year__lt=year)
+        Employee.objects.filter(status=Employee.STATUS_DISMISSED)
         .select_related('workplace__department')
-        .order_by('-dismissed_at')
+        .order_by('-dismissed_at', '-id')
     )
     return render(
         request,
         'hr/archive.html',
-        {'employees': employees, 'hr_mode': 'cards', 'year': year},
+        {'employees': employees, 'hr_mode': 'archive'},
     )
 
 

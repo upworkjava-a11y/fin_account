@@ -34,14 +34,28 @@ def add_document(employee, kind, title, blocks, *, number='', doc_date=None, sta
 
 
 def create_employee_from_stored(workplace, stored: dict, hired_at) -> Employee:
-    return Employee.objects.create(
+    """Create a new employee, or restore a dismissed card with the same PINFL (HR3 T6)."""
+    pinfl = (stored.get('pinfl') or '').strip()
+    existing = None
+    if pinfl:
+        existing = (
+            Employee.objects.filter(pinfl=pinfl, status=Employee.STATUS_DISMISSED)
+            .order_by('-id')
+            .first()
+        )
+    fields = dict(
         workplace=workplace,
+        status=Employee.STATUS_ACTIVE,
+        dismissed_at=None,
+        dismissal_reason='',
+        dismissal_order_number='',
+        dismissal_order_date=None,
         citizenship=stored.get('citizenship') or Employee.CITIZEN_UZ,
         foreign_status=stored.get('foreign_status') or '',
         country=stored.get('country') or '',
         passport_series=(stored.get('passport_series') or '').upper(),
         passport_number=stored.get('passport_number') or '',
-        pinfl=stored.get('pinfl') or '',
+        pinfl=pinfl,
         last_name=stored.get('last_name') or '',
         first_name=stored.get('first_name') or '',
         middle_name=stored.get('middle_name') or '',
@@ -51,3 +65,9 @@ def create_employee_from_stored(workplace, stored: dict, hired_at) -> Employee:
         address=stored.get('address') or '',
         hired_at=hired_at,
     )
+    if existing:
+        for key, value in fields.items():
+            setattr(existing, key, value)
+        existing.save()
+        return existing
+    return Employee.objects.create(**fields)

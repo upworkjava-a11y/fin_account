@@ -1,4 +1,4 @@
-﻿{% extends 'base_app.html' %}
+{% extends 'base_app.html' %}
 {% load static %}
 {% block title %}Xodim kartochkasi — {{ t.brand }}{% endblock %}
 {% block content %}
@@ -68,6 +68,7 @@
         <div class="form-group"><label>Pasport seriyasi *</label><input name="passport_series" value="{{ f.passport_series }}" maxlength="10"></div>
         <div class="form-group"><label>Pasport raqami *</label><input name="passport_number" value="{{ f.passport_number }}" maxlength="20"></div>
         <div class="form-group"><label>JShShIR *</label><input name="pinfl" value="{{ f.pinfl }}" maxlength="14"></div>
+        <div class="form-group"><label>Ishga kirgunga qadar sug‘urta staji (oy)</label><input name="insurance_tenure_months" value="{{ f.insurance_tenure_months }}" inputmode="numeric"></div>
       </div>
     </section>
 

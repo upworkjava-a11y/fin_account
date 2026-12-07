@@ -1,0 +1,50 @@
+{% extends 'base_app.html' %}
+{% block title %}Maoshdan ushlanmalar — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/payroll/_chrome.html' %}
+<section class="panel-card payroll-panel">
+  {% include 'hr/payroll/_table_head.html' with title="Maoshdan ushlanmalar" %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="save_rows">
+    <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="section" value="deduct">
+    <div class="hr-table-scroll"><table class="data-table payroll-table">
+      <thead><tr>
+        <th>T/R</th><th>Xodim</th><th>Bo‘lim</th><th>Lavozim</th><th>JShShIR</th>
+        <th>Qo‘lga tegishli daromad</th>
+        <th>Ushlanma 1 turi</th><th>Asosi</th><th>%</th><th>Summa</th>
+        <th>Ushlanma 2 turi</th><th>Asosi</th><th>%</th><th>Summa</th>
+        <th>Jami ushlanma</th>
+      </tr></thead>
+      <tbody>
+        {% for item in lined %}
+        {% with items=item.v.items %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td class="cell-auto">{{ item.snap.full_name }}</td>
+          <td class="cell-auto">{{ item.snap.department_name }}</td>
+          <td class="cell-auto">{{ item.snap.position }}</td>
+          <td class="cell-auto">{{ item.snap.pinfl }}</td>
+          <td class="cell-auto">{{ item.v.net_before }}</td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_d1_type" value="{{ items.0.type|default:'' }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_d1_basis" value="{{ items.0.basis|default:'' }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_d1_pct" value="{{ items.0.pct|default:'' }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_d1_sum" value="{{ items.0.sum|default:'' }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_d2_type" value="{{ items.1.type|default:'' }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_d2_basis" value="{{ items.1.basis|default:'' }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_d2_pct" value="{{ items.1.pct|default:'' }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_d2_sum" value="{{ items.1.sum|default:'' }}"></td>
+          <td class="cell-auto">{{ item.v.total }}</td>
+        </tr>
+        {% endwith %}
+        {% empty %}<tr><td colspan="15">Xodimlar yo‘q.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <p class="hint">+ tugmasi yangi ushlanma ustunlarini qo‘shadi (keyingi iteratsiya).</p>
+    <div class="payroll-footer"><span>Jami: {{ total_count }} ta xodim</span>
+      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button></div>
+  </form>
+</section>
+{% endblock %}

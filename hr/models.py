@@ -28,6 +28,15 @@ class Department(models.Model):
     def employee_count(self):
         return self.workplaces.filter(status=Workplace.STATUS_OCCUPIED).count()
 
+    @property
+    def can_close(self):
+        """Close only when this node has zero occupied seats (and no child depts if root-none)."""
+        if self.employee_count:
+            return False
+        if self.is_none:
+            return not self.children.exists()
+        return True
+
 
 class Workplace(models.Model):
     STATUS_VACANT = 'vacant'
@@ -130,7 +139,7 @@ class Employee(models.Model):
     email = models.CharField(max_length=120, blank=True)
     passport_series = models.CharField(max_length=10, blank=True)
     passport_number = models.CharField(max_length=20, blank=True)
-    pinfl = models.CharField(max_length=14, blank=True)
+    pinfl = models.CharField(max_length=14, blank=True, db_index=True)
     last_name = models.CharField(max_length=120)
     first_name = models.CharField(max_length=120)
     middle_name = models.CharField(max_length=120, blank=True)
@@ -138,6 +147,8 @@ class Employee(models.Model):
     gender = models.CharField(max_length=10, choices=GENDER_CHOICES, blank=True)
     phone = models.CharField(max_length=32, blank=True)
     hired_at = models.DateField(null=True, blank=True)
+    # Months of insurance tenure before hire (feeds sick-leave calc / Xodim ma'lumoti).
+    insurance_tenure_months = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -300,6 +311,127 @@ class HireDraft(models.Model):
         return f'Draft for workplace {self.workplace_id}'
 
 
+# ---- Payroll / tabel (HR3) -------------------------------------------------
+
+class PayrollMonthCalendar(models.Model):
+    """Production-calendar numbers for a year/month (extra rest days are manual)."""
+
+    year = models.PositiveIntegerField()
+    month = models.PositiveSmallIntegerField()
+    extra_rest_5 = models.PositiveSmallIntegerField(default=0)
+    extra_rest_6 = models.PositiveSmallIntegerField(default=0)
+    # Concrete day numbers marked as extra rest (e.g. [31] for 31-Dec).
+    extra_days_5 = models.JSONField(default=list, blank=True)
+    extra_days_6 = models.JSONField(default=list, blank=True)
+    note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        unique_together = [('year', 'month')]
+        ordering = ['-year', '-month']
+
+    def __str__(self):
+        return f'{self.year}-{self.month:02d}'
+
+    def sync_extra_counts(self):
+        days5 = sorted({int(d) for d in (self.extra_days_5 or []) if str(d).isdigit() or isinstance(d, int)})
+        days6 = sorted({int(d) for d in (self.extra_days_6 or []) if str(d).isdigit() or isinstance(d, int)})
+        self.extra_days_5 = days5
+        self.extra_days_6 = days6
+        self.extra_rest_5 = len(days5)
+        self.extra_rest_6 = len(days6)
+
+
+class EmployeeMonthSnapshot(models.Model):
+    """Frozen Xodim ma'lumoti row for a payroll month (later card edits do not rewrite)."""
+
+    WORK_TIME = '1'
+    WORK_PIECE = '2'
+    WORK_DAY = '3'
+    WORK_CHOICES = [
+        (WORK_TIME, '1-Vaqtbay'),
+        (WORK_PIECE, '2-Ishbay'),
+        (WORK_DAY, '3-Kunlik'),
+    ]
+    WEEK_5 = '5'
+    WEEK_6 = '6'
+    WEEK_CHOICES = [(WEEK_5, '5 kun'), (WEEK_6, '6 kun')]
+
+    year = models.PositiveIntegerField()
+    month = models.PositiveSmallIntegerField()
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='month_snapshots')
+    full_name = models.CharField(max_length=255)
+    position = models.CharField(max_length=255, blank=True)
+    department_name = models.CharField(max_length=255, blank=True)
+    pinfl = models.CharField(max_length=14, blank=True)
+    workplace_created = models.DateField(null=True, blank=True)
+    person_type_code = models.CharField(max_length=8, blank=True, default='1')
+    status_code = models.CharField(max_length=8, blank=True, default='1')
+    contract_type_code = models.CharField(max_length=8, blank=True, default='1')
+    stavka = models.DecimalField(max_digits=4, decimal_places=2, default=Decimal('1.00'))
+    workplace_type_code = models.CharField(max_length=8, blank=True, default='1')
+    work_type = models.CharField(max_length=8, choices=WORK_CHOICES, default=WORK_TIME)
+    week_days = models.CharField(max_length=4, choices=WEEK_CHOICES, default=WEEK_5)
+    salary_amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
+    avg_monthly = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
+    avg_daily = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
+    insurance_tenure_months = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = [('year', 'month', 'employee')]
+        ordering = ['full_name', 'id']
+
+
+class PayrollRow(models.Model):
+    """One employee line in a payroll sub-section for a given month (values in JSON)."""
+
+    SECTION_SUMMARY = 'summary'
+    SECTION_TABEL = 'tabel'
+    SECTION_LEAVE = 'leave'
+    SECTION_SICK = 'sick'
+    SECTION_TRIP = 'trip'
+    SECTION_BONUS = 'bonus'
+    SECTION_AID = 'aid'
+    SECTION_TAX = 'tax'
+    SECTION_DEDUCT = 'deduct'
+    SECTION_JSHDS = 'jshds'
+    SECTION_CHOICES = [
+        (SECTION_SUMMARY, 'Maosh jami hisobi'),
+        (SECTION_TABEL, 'Tabel'),
+        (SECTION_LEAVE, "Mehnat ta'tili"),
+        (SECTION_SICK, 'Vaqtincha mehnatga layoqatsizlik'),
+        (SECTION_TRIP, 'Xizmat safari'),
+        (SECTION_BONUS, 'Ustamalar va mukofotlar'),
+        (SECTION_AID, "Moddiy yordam va bo'naklar"),
+        (SECTION_TAX, 'Soliq hisob-kitoblari'),
+        (SECTION_DEDUCT, 'Maoshdan ushlanmalar'),
+        (SECTION_JSHDS, 'JShDS forma'),
+    ]
+
+    year = models.PositiveIntegerField()
+    month = models.PositiveSmallIntegerField()
+    section = models.CharField(max_length=20, choices=SECTION_CHOICES)
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='payroll_rows')
+    values = models.JSONField(default=dict, blank=True)
+    attachment = models.FileField(upload_to='hr_payroll/%Y/%m/', blank=True)
+
+    class Meta:
+        unique_together = [('year', 'month', 'section', 'employee')]
+        ordering = ['employee_id', 'id']
+
+
+class PayrollArchiveFile(models.Model):
+    """Downloadable archived Excel (or ZIP metadata) for years older than the live 3-year window."""
+
+    year = models.PositiveIntegerField()
+    month = models.PositiveSmallIntegerField(null=True, blank=True)  # null = yearly ZIP
+    title = models.CharField(max_length=255)
+    file = models.FileField(upload_to='hr_payroll_archive/', blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-year', 'month']
+
+
 def ensure_hr_seed():
     """Create baseline departments and 4–5 sample workplaces/employees."""
     from datetime import date
@@ -309,19 +441,26 @@ def ensure_hr_seed():
         defaults={'name_uz': "Bo‘linma mavjud emas", 'name_ru': '', 'sort_order': 0},
     )
 
-    def dept(name_uz, name_ru, sort_order):
+    def dept(name_uz, name_ru, sort_order, parent=None):
+        parent = parent or none_dept
         obj, _ = Department.objects.get_or_create(
             name_uz=name_uz,
-            defaults={'parent': none_dept, 'name_ru': name_ru, 'sort_order': sort_order},
+            defaults={'parent': parent, 'name_ru': name_ru, 'sort_order': sort_order},
         )
+        if obj.parent_id != parent.id:
+            obj.parent = parent
+            obj.save(update_fields=['parent'])
         return obj
 
     kasanachilik = dept('Kasanachilik', 'Надомничество', 1)
     doctors = dept("Doktorlar bo‘limi", 'Отдел врачей', 2)
+    nurses = dept('Hamshiralar', 'Медсёстры', 21, parent=doctors)
+    dentists = dept('Tish doktorlar', 'Стоматологи', 22, parent=doctors)
     accounting = dept('Buxgalteriya', 'Бухгалтерия', 3)
     management = dept('Boshqaruv', 'Управление', 4)
     warehouse = dept('Ombor', 'Склад', 5)
     tech = dept('Texnik bo‘lim', 'Технический отдел', 6)
+    _ = nurses, dentists
 
     vacant_micro = _seat(
         doctors,
@@ -406,6 +545,7 @@ def ensure_hr_seed():
         gender=Employee.GENDER_F,
         phone='+998 90 111 22 33',
         hired_at=date(2021, 2, 1),
+        insurance_tenure_months=60,
     )
     emp_acc = _employee(
         occupied_accountant,
@@ -420,6 +560,7 @@ def ensure_hr_seed():
         gender=Employee.GENDER_F,
         phone='+998 93 222 33 44',
         hired_at=date(2021, 2, 1),
+        insurance_tenure_months=48,
     )
     emp_dir = _employee(
         occupied_director,
@@ -434,6 +575,7 @@ def ensure_hr_seed():
         gender=Employee.GENDER_M,
         phone='+998 97 555 66 77',
         hired_at=date(2019, 1, 15),
+        insurance_tenure_months=60,
     )
     emp_store = _employee(
         occupied_store,
@@ -448,7 +590,18 @@ def ensure_hr_seed():
         gender=Employee.GENDER_M,
         phone='+998 91 888 99 00',
         hired_at=date(2022, 6, 10),
+        insurance_tenure_months=24,
     )
+    # Backfill insurance tenure on already-seeded rows.
+    for emp, months in (
+        (emp_doctor, 60),
+        (emp_acc, 48),
+        (emp_dir, 60),
+        (emp_store, 24),
+    ):
+        if emp.insurance_tenure_months != months:
+            emp.insurance_tenure_months = months
+            emp.save(update_fields=['insurance_tenure_months'])
 
     # Drop temporary departments left by automated QA posts.
     Department.objects.filter(name_uz__startswith='QA Test').delete()

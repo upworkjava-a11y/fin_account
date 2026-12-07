@@ -1,0 +1,25 @@
+{% extends 'base_app.html' %}
+{% block title %}Arxiv hisob-kitoblar — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/payroll/_chrome.html' %}
+<section class="panel-card payroll-panel">
+  <h2>Arxivlangan hisob-kitoblar</h2>
+  <p class="hint">2024-yildan oldingi davrlar (korxona boshlangan oydan).</p>
+  {% for y, pack in archives %}
+  <details class="payroll-archive-year" {% if forloop.first %}open{% endif %}>
+    <summary>{{ y }}-yil {% if pack.zip %}<a class="btn btn-outline btn-sm" href="{% url 'hr_payroll_archive_dl' pack.zip.id %}">Yillik ZIPni yuklab olish</a>{% endif %}</summary>
+    <ul class="payroll-archive-months">
+      {% for f in pack.months %}
+      <li>{{ f.title }} <a class="btn btn-outline btn-sm" href="{% url 'hr_payroll_archive_dl' f.id %}">Yuklab olish</a></li>
+      {% empty %}
+      <li>Fayllar yo‘q</li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% empty %}
+  <p>Arxiv fayllari yo‘q.</p>
+  {% endfor %}
+</section>
+{% endblock %}

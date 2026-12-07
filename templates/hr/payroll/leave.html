@@ -1,0 +1,45 @@
+{% extends 'base_app.html' %}
+{% block title %}Mehnat ta’tili — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/payroll/_chrome.html' %}
+<section class="panel-card payroll-panel">
+  {% include 'hr/payroll/_table_head.html' with title="Mehnat ta’tili" %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="save_rows">
+    <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="section" value="leave">
+    <div class="hr-table-scroll"><table class="data-table payroll-table">
+      <thead><tr>
+        <th>T/R</th><th>Xodim nomi</th><th>Bo‘lim</th><th>Lavozimi</th><th>JShShIR</th>
+        <th>O‘rtacha oylik</th><th>O‘rtacha kunlik</th>
+        <th>Asosiy ta’til</th><th>Imtiyozli (soni)</th><th>Imtiyozli (nomi)</th>
+        <th>Qo‘shimcha ta’til</th><th>Jami kunlar</th><th>Jami summa</th><th>Koeffitsiyent summasi</th>
+      </tr></thead>
+      <tbody>
+        {% for item in lined %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td class="cell-auto">{{ item.snap.full_name }}</td>
+          <td class="cell-auto">{{ item.snap.department_name }}</td>
+          <td class="cell-auto">{{ item.snap.position }}</td>
+          <td class="cell-auto">{{ item.snap.pinfl }}</td>
+          <td class="cell-auto">{{ item.v.avg_monthly }}</td>
+          <td class="cell-auto">{{ item.v.avg_daily }}</td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_main_days" value="{{ item.v.main_days }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_privilege_days" value="{{ item.v.privilege_days }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_privilege_name" value="{{ item.v.privilege_name }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_extra_days" value="{{ item.v.extra_days }}"></td>
+          <td class="cell-auto">{{ item.v.total_days }}</td>
+          <td class="cell-auto">{{ item.v.total_sum }}</td>
+          <td class="cell-auto">{{ item.v.coeff_sum }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="14">Xodimlar yo‘q.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <div class="payroll-footer"><span>Jami: {{ total_count }} ta xodim</span>
+      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button></div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends 'base_app.html' %}
+{% block title %}Ustamalar va mukofotlar — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/payroll/_chrome.html' %}
+<section class="panel-card payroll-panel">
+  {% include 'hr/payroll/_table_head.html' with title="Ustamalar va mukofotlar" %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="save_rows">
+    <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="section" value="bonus">
+    <div class="hr-table-scroll"><table class="data-table payroll-table">
+      <thead><tr>
+        <th>T/R</th><th>Xodim</th><th>Bo‘lim</th><th>Lavozim</th><th>JShShIR</th>
+        <th>Oklad</th><th>O‘rtacha</th>
+        <th>Ustama hisoblash tartibi</th>
+        <th>Mukofot hisoblash tartibi</th>
+        <th>Staj %</th><th>Malaka %</th><th>Iqlim %</th><th>Zararli %</th><th>KPI %</th><th>Boshqa %</th>
+        <th>Muk. chorak</th><th>Muk. yil</th><th>Jami</th>
+      </tr></thead>
+      <tbody>
+        {% for item in lined %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td class="cell-auto">{{ item.snap.full_name }}</td>
+          <td class="cell-auto">{{ item.snap.department_name }}</td>
+          <td class="cell-auto">{{ item.snap.position }}</td>
+          <td class="cell-auto">{{ item.snap.pinfl }}</td>
+          <td class="cell-auto">{{ item.v.oklad }}</td>
+          <td class="cell-auto">{{ item.v.avg }}</td>
+          <td>
+            <select class="cell-manual" name="row_{{ item.row.pk }}_ustama_base">
+              {% for opt in bonus_calc_bases %}
+                <option value="{{ opt }}" {% if item.v.ustama_base == opt or not item.v.ustama_base and item.v.base == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td>
+            <select class="cell-manual" name="row_{{ item.row.pk }}_mukofot_base">
+              {% for opt in bonus_calc_bases %}
+                <option value="{{ opt }}" {% if item.v.mukofot_base == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_ustama_staj_pct" value="{{ item.v.ustama_staj_pct }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_ustama_malaka_pct" value="{{ item.v.ustama_malaka_pct }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_ustama_iqlim_pct" value="{{ item.v.ustama_iqlim_pct }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_ustama_zarar_pct" value="{{ item.v.ustama_zarar_pct }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_ustama_kpi_pct" value="{{ item.v.ustama_kpi_pct }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_ustama_other_pct" value="{{ item.v.ustama_other_pct }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_muk_quarter" value="{{ item.v.muk_quarter }}"></td>
+          <td><input class="cell-manual" name="row_{{ item.row.pk }}_muk_year" value="{{ item.v.muk_year }}"></td>
+          <td class="cell-auto">{{ item.v.total }}</td>
+        </tr>
+        {% empty %}<tr><td colspan="18">Xodimlar yo‘q.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <div class="payroll-footer"><span>Jami: {{ total_count }} ta xodim</span>
+      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button></div>
+  </form>
+</section>
+{% endblock %}
