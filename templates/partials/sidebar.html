@@ -1,19 +1,25 @@
-<aside class="app-sidebar">
+<aside class="app-sidebar" id="appSidebar" aria-label="{{ t.nav_menu }}">
   <div class="sidebar-brand">
-    <span class="brand-mark"></span>
-    <span>{{ t.brand }}</span>
+    <a href="{% url 'app_dashboard' %}" class="sidebar-brand-link">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="sidebar-brand-name">{{ t.brand }}</span>
+    </a>
+    <button type="button" class="sidebar-collapse" id="sidebarCollapse" aria-label="{{ t.nav_collapse }}" title="{{ t.nav_collapse }}">
+      {% icon 'panel-left-close' cls='when-open' %}{% icon 'panel-left-open' cls='when-closed' %}
+    </button>
   </div>
   <nav class="sidebar-nav">
     {% for item in sidebar_modules %}
+      {% ifchanged item.group %}<div class="nav-group">{{ item.group_label }}</div>{% endifchanged %}
       <div class="nav-item {% if item.active %}active open{% endif %}">
-        <a href="{{ item.url }}">
-          <span class="nav-ico">{{ item.icon }}</span>
-          <span>{{ item.label }}</span>
+        <a href="{{ item.url }}" {% if item.active %}aria-current="page"{% endif %} data-tip="{{ item.label }}">
+          <span class="nav-ico">{% icon item.icon %}</span>
+          <span class="nav-label">{{ item.label }}</span>
         </a>
         {% if item.children and item.active %}
           <div class="nav-children">
             {% for child in item.children %}
-              <a href="{{ child.url }}" class="{% if child.active %}active{% endif %}">{{ child.label }}</a>
+              <a href="{{ child.url }}" class="{% if child.active %}active{% endif %}" {% if child.active %}aria-current="page"{% endif %}>{{ child.label }}</a>
             {% endfor %}
           </div>
         {% endif %}
@@ -21,7 +27,11 @@
     {% endfor %}
   </nav>
   <div class="sidebar-help">
-    <strong>Yordam kerakmi?</strong>
-    <span>+998 71 200 00 01</span>
+    <span class="sidebar-help-ico">{% icon 'headset' %}</span>
+    <span class="sidebar-help-text">
+      <strong>{{ t.nav_help_title }}</strong>
+      <a href="tel:+998712000001">+998 71 200 00 01</a>
+      <small>{{ t.nav_help_hours }}</small>
+    </span>
   </div>
 </aside>

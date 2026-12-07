@@ -87,6 +87,7 @@ TEMPLATES = [
                 'django.template.context_processors.i18n',
                 'core.context_processors.site_context',
             ],
+            'builtins': ['core.templatetags.ui'],
         },
     },
 ]

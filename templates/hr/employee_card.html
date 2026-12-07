@@ -112,8 +112,8 @@
         <span><small>Holati</small><strong>{{ contract_status_label }}</strong></span>
         {% if contract_doc %}
         <span class="emp-contract-links">
-          <a class="btn btn-outline btn-sm" href="{% url 'hr_document_view' contract_doc.id %}">👁 Shartnomani ko‘rish</a>
-          <a class="btn btn-outline btn-sm" href="{% url 'hr_document_download' contract_doc.id %}">⬇ PDF</a>
+          <a class="btn btn-outline btn-sm" href="{% url 'hr_document_view' contract_doc.id %}">{% icon 'eye' %}Shartnomani ko‘rish</a>
+          <a class="btn btn-outline btn-sm" href="{% url 'hr_document_download' contract_doc.id %}">{% icon 'download' %}PDF</a>
         </span>
         {% endif %}
       </div>
@@ -176,17 +176,17 @@
         <td><span class="badge ok">{{ doc.status|default:"—" }}</span></td>
         <td class="hr-row-actions">
           {% if doc.is_generated %}
-            <a class="btn btn-outline btn-sm" href="{% url 'hr_document_view' doc.id %}" title="Ko‘rish">👁</a>
+            <a class="btn btn-outline btn-sm" href="{% url 'hr_document_view' doc.id %}" title="Ko‘rish">{% icon 'eye' %}</a>
           {% endif %}
-          <a class="btn btn-outline btn-sm" href="{% url 'hr_document_download' doc.id %}" title="Yuklab olish">⬇</a>
+          <a class="btn btn-outline btn-sm" href="{% url 'hr_document_download' doc.id %}" title="Yuklab olish">{% icon 'download' %}</a>
           {% if doc.kind == 'contract' and doc.status != 'Imzolangan' and editable %}
           <form method="post" action="{% url 'hr_document_sign' doc.id %}" onsubmit="return confirm('Xodim shartnomani imzolaganini tasdiqlaysizmi?');">
-            {% csrf_token %}<button class="btn btn-outline btn-sm" type="submit" title="Imzolangan deb belgilash">✍ Imzolandi</button>
+            {% csrf_token %}<button class="btn btn-outline btn-sm" type="submit" title="Imzolangan deb belgilash">{% icon 'file-check' %}Imzolandi</button>
           </form>
           {% endif %}
           {% if not doc.is_generated %}
           <form method="post" action="{% url 'hr_document_delete' doc.id %}" onsubmit="return confirm('Hujjat o‘chirilsinmi?');">
-            {% csrf_token %}<button class="btn btn-outline btn-sm btn-danger-soft" type="submit" title="O‘chirish">🗑</button>
+            {% csrf_token %}<button class="btn btn-outline btn-sm btn-danger-soft" type="submit" title="O‘chirish">{% icon 'trash-2' %}</button>
           </form>
           {% endif %}
         </td>

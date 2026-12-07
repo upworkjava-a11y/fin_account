@@ -49,7 +49,7 @@
         </datalist>
       </div>
       <div class="hr-lookup">
-        <button type="button" class="btn btn-primary btn-sm" id="lookupBtn" data-url="{% url 'hr_hire_lookup' workplace.id %}">🔍 Qidirish</button>
+        <button type="button" class="btn btn-primary btn-sm" id="lookupBtn" data-url="{% url 'hr_hire_lookup' workplace.id %}">{% icon 'search' %}Qidirish</button>
         <table class="data-table hr-lookup-table">
           <thead><tr><th>F.I.Sh.</th><th>Tug‘ilgan sanasi</th><th>Jinsi</th></tr></thead>
           <tbody>

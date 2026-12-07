@@ -9,7 +9,7 @@
   <a href="?group={{ key }}" class="{% if active_group == key %}active{% endif %}">{{ label }}</a>
   {% endfor %}
 </nav>
-<div class="toolbar"><button class="btn btn-primary btn-sm">➕ {{ t.add_new }}</button></div>
+<div class="toolbar"><button class="btn btn-primary btn-sm">{% icon 'plus' %}{{ t.add_new }}</button></div>
 <div class="panel-card" style="padding:0;overflow:auto">
   <table class="data-table">
     <thead>

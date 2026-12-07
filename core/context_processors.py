@@ -42,9 +42,9 @@ def site_context(request):
     }
 
     sidebar = [
-        _item('dashboard', t['dashboard'], 'app_dashboard', ['/app/'], '📊', exact=True),
+        _item('dashboard', t['dashboard'], 'app_dashboard', ['/app/'], 'layout-dashboard', exact=True),
         _item(
-            'organization', t['mod_org'], 'org_main', ['/app/organization/'], '🏢',
+            'organization', t['mod_org'], 'org_main', ['/app/organization/'], 'building-2',
             [
                 (t['org_main'], 'org_main'),
                 (t['org_docs'], 'org_documents'),
@@ -53,7 +53,7 @@ def site_context(request):
             ],
         ),
         _item(
-            'tax', t['mod_tax'], 'tax_journal', ['/app/tax/'], '📑',
+            'tax', t['mod_tax'], 'tax_journal', ['/app/tax/'], 'receipt',
             [
                 (t['tax_forms'], 'tax_forms'),
                 (t['tax_journal'], 'tax_journal'),
@@ -61,7 +61,7 @@ def site_context(request):
             ],
         ),
         _item(
-            'bank', t['mod_bank'], 'bank_turnover', ['/app/bank/'], '🏦',
+            'bank', t['mod_bank'], 'bank_turnover', ['/app/bank/'], 'landmark',
             [
                 (t['bank_turnover'], 'bank_turnover'),
                 (t['bank_auto'], 'bank_auto'),
@@ -69,7 +69,7 @@ def site_context(request):
             ],
         ),
         _item(
-            'payments', t['mod_payments'], 'pay_history', ['/app/payments/'], '💳',
+            'payments', t['mod_payments'], 'pay_history', ['/app/payments/'], 'credit-card',
             [
                 (t['pay_history'], 'pay_history'),
                 (t['pay_create'], 'pay_create'),
@@ -78,7 +78,7 @@ def site_context(request):
             ],
         ),
         _item(
-            'assets', t['mod_assets'], 'asset_registry', ['/app/assets/'], '🏗️',
+            'assets', t['mod_assets'], 'asset_registry', ['/app/assets/'], 'factory',
             [
                 (t['asset_registry'], 'asset_registry'),
                 (t['asset_depr'], 'asset_depreciation'),
@@ -86,7 +86,7 @@ def site_context(request):
             ],
         ),
         _item(
-            'inventory', t['mod_tmz'], 'tmz_registry', ['/app/inventory/'], '📦',
+            'inventory', t['mod_tmz'], 'tmz_registry', ['/app/inventory/'], 'package',
             [
                 (t['tmz_registry'], 'tmz_registry'),
                 (t['tmz_moves'], 'tmz_movements'),
@@ -96,23 +96,35 @@ def site_context(request):
         ),
         _item(
             # EHF keeps Kiruvchi / Chiquvchi / Qoralama in the page tab bar.
-            'ehf', t['mod_ehf'], 'ehf_incoming', ['/app/ehf/'], '📄',
+            'ehf', t['mod_ehf'], 'ehf_incoming', ['/app/ehf/'], 'file-text',
         ),
         _item(
             # HR has its own in-page tab bar (hr/_hr_mode_tabs.html), so no sidebar sub-links.
-            'hr', t['mod_hr'], 'hr_employees', ['/app/hr/'], '👥',
+            'hr', t['mod_hr'], 'hr_employees', ['/app/hr/'], 'users',
         ),
     ]
 
+    groups = {
+        'dashboard': 'main', 'organization': 'main',
+        'tax': 'finance', 'bank': 'finance', 'payments': 'finance',
+        'assets': 'assets', 'inventory': 'assets',
+        'ehf': 'docs', 'hr': 'people',
+    }
+
     path = request.path
     module_tabs = []
+    breadcrumb = []
     for item in sidebar:
+        item['group'] = groups[item['id']]
+        item['group_label'] = t['nav_group_' + item['group']]
         if item.get('exact'):
             item['active'] = path.rstrip('/') == '/app'
         else:
             item['active'] = any(path.startswith(p) for p in item['match_prefixes'])
         for child in item['children']:
             child['active'] = path.rstrip('/') == child['url'].rstrip('/')
+        if item['active']:
+            breadcrumb = [item['label']] + [c['label'] for c in item['children'] if c['active']]
         if item['active'] and item['children']:
             module_tabs = item['children']
 
@@ -126,4 +138,5 @@ def site_context(request):
         'profile': profile,
         'sidebar_modules': sidebar,
         'module_tabs': module_tabs,
+        'breadcrumb': breadcrumb,
     }

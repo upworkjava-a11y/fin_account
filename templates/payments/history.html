@@ -4,7 +4,7 @@
 <h1 class="page-title">{{ t.pay_history }}</h1>
 <p class="page-sub">{{ t.mod_payments }} · my.soliq.uz</p>
 <div class="toolbar">
-  <a class="btn btn-primary btn-sm" href="{% url 'pay_create' %}">➕ {{ t.pay_create }}</a>
+  <a class="btn btn-primary btn-sm" href="{% url 'pay_create' %}">{% icon 'plus' %}{{ t.pay_create }}</a>
 </div>
 <div class="panel-card" style="padding:0;overflow:auto">
   <table class="data-table">

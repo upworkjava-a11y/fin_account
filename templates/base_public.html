@@ -5,7 +5,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ t.brand }}{% endblock %}</title>
+  <link rel="preload" href="{% static 'fonts/inter-latin-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'css/finaccount.css' %}">
+  <link rel="stylesheet" href="{% static 'css/ui.css' %}">
 </head>
 <body>
   {% include 'partials/navbar_public.html' %}

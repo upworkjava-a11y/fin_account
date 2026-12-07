@@ -43,10 +43,10 @@
           <td class="sick-pdf-cell">
             <div class="sick-pdf-actions">
               {% if item.row.attachment %}
-                <a class="sick-pdf-icon" href="{% url 'hr_payroll_attachment_view' item.row.pk %}" target="_blank" rel="noopener" title="Ko‘rish">👁</a>
-                <a class="sick-pdf-icon" href="{% url 'hr_payroll_attachment' item.row.pk %}" title="Yuklab olish">⬇</a>
+                <a class="sick-pdf-icon" href="{% url 'hr_payroll_attachment_view' item.row.pk %}" target="_blank" rel="noopener" title="Ko‘rish">{% icon 'eye' %}</a>
+                <a class="sick-pdf-icon" href="{% url 'hr_payroll_attachment' item.row.pk %}" title="Yuklab olish">{% icon 'download' %}</a>
                 <label class="btn btn-outline btn-sm sick-attach-btn" title="Boshqa PDF">
-                  📎
+                  {% icon 'paperclip' %}
                   <input type="file" name="row_{{ item.row.pk }}_attachment" accept=".pdf,application/pdf" hidden>
                 </label>
               {% else %}

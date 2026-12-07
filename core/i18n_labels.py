@@ -593,9 +593,14 @@ _EN.update({
 
 from .i18n_extra import EN_EXTRA, RU_EXTRA, UZ_EXTRA  # noqa: E402
 
+from .i18n_ui import EN_UI, RU_UI, UZ_UI  # noqa: E402
+
 _UZ.update(UZ_EXTRA)
 _RU.update(RU_EXTRA)
 _EN.update(EN_EXTRA)
+_UZ.update(UZ_UI)
+_RU.update(RU_UI)
+_EN.update(EN_UI)
 
 LABELS = {'uz': _UZ, 'ru': _RU, 'en': _EN}
 

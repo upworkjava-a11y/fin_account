@@ -9,14 +9,14 @@
 <div class="account-grid">
   {% for acc in accounts %}
     <article class="account-card">
-      <h3>🏦 {{ acc.title }}</h3>
+      <h3>{% icon 'landmark' %}{{ acc.title }}</h3>
       <div class="account-meta">
         <div>{{ acc.number }} · MFO: {{ acc.mfo }}</div>
         <div>{{ acc.bank }}</div>
         <div><strong>{{ t.balance }}:</strong> {{ acc.balance }}</div>
         <div><strong>{{ t.last_period }}:</strong> {{ acc.last_period }}</div>
       </div>
-      <button type="button" class="btn btn-primary btn-sm js-open-upload" data-last-end="{{ acc.last_end }}">➕ {{ t.add_new }}</button>
+      <button type="button" class="btn btn-primary btn-sm js-open-upload" data-last-end="{{ acc.last_end }}">{% icon 'plus' %}{{ t.add_new }}</button>
     </article>
   {% endfor %}
 </div>

@@ -19,7 +19,7 @@
         <td>{{ e.workplace.department.name_uz }}</td>
         <td>{{ e.workplace.title_uz }}</td>
         <td>{% if e.dismissed_at %}{{ e.dismissed_at|date:"d.m.Y" }}{% else %}—{% endif %}</td>
-        <td><a class="btn btn-outline btn-sm" href="{% url 'hr_employee_card' e.id %}">👁</a></td>
+        <td><a class="btn btn-outline btn-sm" href="{% url 'hr_employee_card' e.id %}">{% icon 'eye' %}</a></td>
       </tr>
       {% empty %}
       <tr><td colspan="7">Arxivda kartochkalar yo‘q.</td></tr>

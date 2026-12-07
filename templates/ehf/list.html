@@ -11,8 +11,10 @@
     <div class="ehf-f-top">
       <label class="ehf-chip"><input type="checkbox" name="by_created" value="1" {% if by_created %}checked{% endif %}><span>{{ e.by_created }}</span></label>
       <label class="ehf-chip"><input type="checkbox" name="by_updated" value="1" {% if by_updated %}checked{% endif %}><span>{{ e.by_updated }}</span></label>
-      <label class="ehf-inline"><span>{{ e.date_from }}</span><input type="date" name="date_from" value="{{ filters.date_from }}"></label>
-      <label class="ehf-inline"><span>{{ e.date_to }}</span><input type="date" name="date_to" value="{{ filters.date_to }}"></label>
+      <span class="ehf-range">
+        <label class="ehf-inline"><span>{{ e.date_from }}</span><input type="date" name="date_from" value="{{ filters.date_from }}"></label>
+        <label class="ehf-inline"><span>{{ e.date_to }}</span><input type="date" name="date_to" value="{{ filters.date_to }}"></label>
+      </span>
       <label class="ehf-inline ehf-kind-field"><span>{{ e.kind }}</span>
         <select name="kind">
           <option value="">{{ e.all_kinds }}</option>

@@ -56,7 +56,7 @@
       <a class="btn btn-primary btn-sm" href="{% url 'hr_department_new' %}">+ {{ t.hr_dept_create }}</a>
     </div>
     <input type="search" id="deptSearch" class="hr-dept-search" placeholder="Bo‘lim nomini qidirish...">
-    <table class="data-table" id="deptTable">
+    <div class="hr-table-scroll"><table class="data-table" id="deptTable">
       <thead>
         <tr>
           <th>#</th>
@@ -79,12 +79,12 @@
           <td>{{ d.employee_count }}</td>
           <td class="hr-row-actions">
             {% if not d.is_none %}
-              <a class="btn btn-outline btn-sm" href="{% url 'hr_department_edit' d.id %}">✎</a>
+              <a class="btn btn-outline btn-sm" href="{% url 'hr_department_edit' d.id %}">{% icon 'pencil' %}</a>
             {% endif %}
             {% if d.can_close and not d.is_none %}
               <form method="post" action="{% url 'hr_department_close' d.id %}" onsubmit="return confirm('Bo‘limni yopishni tasdiqlaysizmi?');">
                 {% csrf_token %}
-                <button class="btn btn-outline btn-sm" type="submit" title="Yopish">✕</button>
+                <button class="btn btn-outline btn-sm" type="submit" title="Yopish">{% icon 'x' %}</button>
               </form>
             {% endif %}
           </td>
@@ -94,7 +94,7 @@
         <tr><td colspan="4">{{ t.hr_empty }}</td></tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table></div>
   </section>
 
   <section class="panel-card hr-seats">
@@ -145,15 +145,15 @@
           <td>{{ w.salary_display }}</td>
           <td class="hr-row-actions">
             {% if w.employee %}
-              <a class="btn btn-outline btn-sm" href="{% url 'hr_employee_card' w.employee.id %}" title="{{ t.hr_view }}">👁</a>
+              <a class="btn btn-outline btn-sm" href="{% url 'hr_employee_card' w.employee.id %}" title="{{ t.hr_view }}">{% icon 'eye' %}</a>
             {% else %}
-              <a class="btn btn-outline btn-sm" href="{% url 'hr_workplace_detail' w.id %}" title="{{ t.hr_view }}">👁</a>
+              <a class="btn btn-outline btn-sm" href="{% url 'hr_workplace_detail' w.id %}" title="{{ t.hr_view }}">{% icon 'eye' %}</a>
             {% endif %}
             {% if w.status == 'vacant' %}
-              <a class="btn btn-primary btn-sm" href="{% url 'hr_workplace_edit' w.id %}" title="Tahrirlash">✎</a>
+              <a class="btn btn-primary btn-sm" href="{% url 'hr_workplace_edit' w.id %}" title="Tahrirlash">{% icon 'pencil' %}</a>
               <form method="post" action="{% url 'hr_workplace_delete' w.id %}" onsubmit="return confirm('{{ t.hr_delete_confirm }}');">
                 {% csrf_token %}
-                <button class="btn btn-outline btn-sm btn-danger-soft" type="submit">🗑</button>
+                <button class="btn btn-outline btn-sm btn-danger-soft" type="submit">{% icon 'trash-2' %}</button>
               </form>
             {% endif %}
           </td>
@@ -171,7 +171,7 @@
           <td>{{ e.workplace.stavka_display }}</td>
           <td>{{ e.workplace.salary_display }}</td>
           <td class="hr-row-actions">
-            <a class="btn btn-outline btn-sm" href="{% url 'hr_employee_card' e.id %}" title="{{ t.hr_view }}">👁</a>
+            <a class="btn btn-outline btn-sm" href="{% url 'hr_employee_card' e.id %}" title="{{ t.hr_view }}">{% icon 'eye' %}</a>
           </td>
         </tr>
         {% endfor %}

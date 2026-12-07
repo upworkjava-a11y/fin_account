@@ -5,7 +5,7 @@
     <li class="{% if s.current %}is-current{% endif %} {% if s.done %}is-done{% endif %} {% if not s.enabled %}is-locked{% endif %}">
       {% if s.enabled %}
         <a href="{% url 'hr_econtract_step' workplace.id s.n %}">
-          <span class="ec-dot">{% if s.done %}✓{% else %}{{ s.n }}{% endif %}</span>
+          <span class="ec-dot">{% if s.done %}{% icon 'check' %}{% else %}{{ s.n }}{% endif %}</span>
           <span>{{ s.n }}-qadam: {{ s.title }}</span>
         </a>
       {% else %}

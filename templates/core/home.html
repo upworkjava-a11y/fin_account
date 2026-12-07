@@ -13,8 +13,8 @@
         <span class="btn-arrow">→</span>
       </a>
       <a class="btn btn-outline" href="{% url 'register' %}">{{ t.register }}</a>
-      <a class="btn btn-outline" href="{% url 'guest_enter' %}">👤 {{ t.guest }}</a>
-      <a class="btn btn-outline" href="{% url 'admin_login' %}">🛠 {{ t.admin_enter }}</a>
+      <a class="btn btn-outline" href="{% url 'guest_enter' %}">{% icon 'user' %}{{ t.guest }}</a>
+      <a class="btn btn-outline" href="{% url 'admin_login' %}">{% icon 'settings' %}{{ t.admin_enter }}</a>
     </div>
   </div>
   <div class="hero-visual" role="img" aria-label="FinAccount office"></div>
@@ -23,14 +23,14 @@
 <section class="services">
   <h2>Taklif qilinadigan xizmatlarimiz</h2>
   <div class="service-grid service-grid-8">
-    <article class="service-item"><div class="service-icon">🏢</div><h3>{{ t.mod_org }}</h3><p>{{ t.mod_org_desc }}</p></article>
-    <article class="service-item"><div class="service-icon">📑</div><h3>{{ t.mod_tax }}</h3><p>{{ t.mod_tax_desc }}</p></article>
-    <article class="service-item"><div class="service-icon">🏦</div><h3>{{ t.mod_bank }}</h3><p>{{ t.mod_bank_desc }}</p></article>
-    <article class="service-item"><div class="service-icon">💳</div><h3>{{ t.mod_payments }}</h3><p>{{ t.mod_payments_desc }}</p></article>
-    <article class="service-item"><div class="service-icon">🏗️</div><h3>{{ t.mod_assets }}</h3><p>{{ t.mod_assets_desc }}</p></article>
-    <article class="service-item"><div class="service-icon">📦</div><h3>{{ t.mod_tmz }}</h3><p>{{ t.mod_tmz_desc }}</p></article>
-    <article class="service-item"><div class="service-icon">📄</div><h3>{{ t.mod_ehf }}</h3><p>{{ t.mod_ehf_desc }}</p></article>
-    <article class="service-item"><div class="service-icon">👥</div><h3>{{ t.mod_hr }}</h3><p>{{ t.mod_hr_desc }}</p></article>
+    <article class="service-item"><div class="service-icon">{% icon 'building-2' %}</div><h3>{{ t.mod_org }}</h3><p>{{ t.mod_org_desc }}</p></article>
+    <article class="service-item"><div class="service-icon">{% icon 'receipt' %}</div><h3>{{ t.mod_tax }}</h3><p>{{ t.mod_tax_desc }}</p></article>
+    <article class="service-item"><div class="service-icon">{% icon 'landmark' %}</div><h3>{{ t.mod_bank }}</h3><p>{{ t.mod_bank_desc }}</p></article>
+    <article class="service-item"><div class="service-icon">{% icon 'credit-card' %}</div><h3>{{ t.mod_payments }}</h3><p>{{ t.mod_payments_desc }}</p></article>
+    <article class="service-item"><div class="service-icon">{% icon 'factory' %}</div><h3>{{ t.mod_assets }}</h3><p>{{ t.mod_assets_desc }}</p></article>
+    <article class="service-item"><div class="service-icon">{% icon 'package' %}</div><h3>{{ t.mod_tmz }}</h3><p>{{ t.mod_tmz_desc }}</p></article>
+    <article class="service-item"><div class="service-icon">{% icon 'file-text' %}</div><h3>{{ t.mod_ehf }}</h3><p>{{ t.mod_ehf_desc }}</p></article>
+    <article class="service-item"><div class="service-icon">{% icon 'users' %}</div><h3>{{ t.mod_hr }}</h3><p>{{ t.mod_hr_desc }}</p></article>
   </div>
 </section>
 

@@ -36,7 +36,7 @@
 
 {% if not show_rows %}
   <div class="empty-state panel-card">
-    <div class="big-ico">📁</div>
+    <div class="big-ico">{% icon 'folder-open' %}</div>
     <div>{{ t.year_required }}</div>
     <div class="muted" style="margin-top:0.35rem">{{ t.tax_pick_hint }} "{{ t.refresh }}"</div>
   </div>
