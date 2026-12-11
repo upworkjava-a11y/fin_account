@@ -1,0 +1,119 @@
+{% extends 'base_app.html' %}
+{% block title %}{{ e.tab_nom }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'inventory/_chrome.html' %}
+
+<section class="tmz-section">
+  <div class="tmz-toolbar">
+    <h2>{{ e.tab_nom }}</h2>
+    <div class="tmz-actions">
+      <button type="button" class="btn btn-outline btn-sm" disabled>{% icon 'download' %}{{ e.excel_tpl }}</button>
+      <button type="button" class="btn btn-outline btn-sm" disabled>{% icon 'upload' %}{{ e.excel_import }}</button>
+      <button type="button" class="btn btn-outline btn-sm tmz-excel" disabled>{% icon 'file-spreadsheet' %}{{ e.excel_export }}</button>
+      <button type="button" class="btn btn-primary btn-sm" data-open="nomModal">{% icon 'plus' %}{{ e.add_product }}</button>
+    </div>
+  </div>
+
+  <form class="tmz-filters" method="get">
+    <input type="hidden" name="year" value="{{ tmz_year }}"><input type="hidden" name="month" value="{{ tmz_month }}">
+    <label class="tmz-search">{% icon 'search' %}<input name="q" value="{{ q }}" placeholder="Nomi, MXIK, artikul yoki shtrix-kod"></label>
+    <select name="type">
+      <option value="">{{ e.all }}</option>
+      <option value="raw" {% if filter_type == 'raw' %}selected{% endif %}>Xomashyo</option>
+      <option value="goods" {% if filter_type == 'goods' %}selected{% endif %}>Tovar</option>
+      <option value="finished" {% if filter_type == 'finished' %}selected{% endif %}>Tayyor mahsulot</option>
+      <option value="service" {% if filter_type == 'service' %}selected{% endif %}>Xizmat</option>
+    </select>
+    <select name="status">
+      <option value="">{{ e.status }}: {{ e.all }}</option>
+      <option value="active" {% if filter_status == 'active' %}selected{% endif %}>{{ e.active }}</option>
+      <option value="inactive" {% if filter_status == 'inactive' %}selected{% endif %}>{{ e.inactive }}</option>
+    </select>
+    <button class="btn btn-primary btn-sm" type="submit">{{ e.find }}</button>
+  </form>
+
+  <div class="panel-card tmz-card">
+    <div class="hr-table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th></th><th>T/R</th><th>Mahsulot / xizmat nomi</th><th>Turi</th><th>MXIK</th>
+            <th>Shtrix-kod / Artikul</th><th>{{ e.unit }}</th><th>Schyot</th><th>{{ e.vat }}</th><th>{{ e.actions }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td><input type="checkbox"></td>
+            <td>{{ r.n }}</td>
+            <td><strong>{{ r.obj.name }}</strong>{% if r.obj.note %}<br><small class="muted">{{ r.obj.note }}</small>{% endif %}</td>
+            <td><span class="badge {{ r.type_tone }}">{{ r.type_label }}</span></td>
+            <td class="mono">{{ r.obj.mxik }}</td>
+            <td class="mono">{{ r.obj.barcode }}{% if r.obj.sku %} · {{ r.obj.sku }}{% endif %}</td>
+            <td>{{ r.obj.unit }}</td>
+            <td>{{ r.obj.gl_account }}</td>
+            <td>{{ r.obj.vat_rate }}%</td>
+            <td class="tmz-row-actions">
+              <button type="button" class="icon-btn" title="{{ e.actions }}" data-edit-nom
+                data-id="{{ r.obj.id }}" data-name="{{ r.obj.name }}" data-type="{{ r.obj.item_type }}"
+                data-unit="{{ r.obj.unit }}" data-mxik="{{ r.obj.mxik }}" data-sku="{{ r.obj.sku }}"
+                data-barcode="{{ r.obj.barcode }}" data-gl="{{ r.obj.gl_account }}" data-vat="{{ r.obj.vat_rate }}"
+                data-min="{{ r.obj.min_qty }}" data-note="{{ r.obj.note }}" data-active="{{ r.obj.active|yesno:'1,0' }}">{% icon 'pencil' %}</button>
+              <span class="icon-btn muted">{% icon 'archive' %}</span>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="10" class="empty">{{ e.empty }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <footer class="tmz-foot">{{ e.total_rows|cut:'{n}' }}{{ total }}{% if False %}{{ e.total_rows }}{% endif %}<span>Jami: {{ total }} ta yozuv</span></footer>
+  </div>
+</section>
+
+<dialog class="tmz-modal" id="nomModal">
+  <form method="post" action="{% url 'tmz_nomenclature_save' %}" class="tmz-modal-card">
+    {% csrf_token %}
+    <input type="hidden" name="id" id="nomId">
+    <h3>{{ e.new_product }}</h3>
+    <div class="tmz-form-grid">
+      <label>Nomenklatura turi*<select name="item_type" id="nomType" required>
+        <option value="raw">Xomashyo</option><option value="goods">Tovar</option>
+        <option value="finished">Tayyor mahsulot</option><option value="service">Xizmat</option>
+      </select></label>
+      <label>{{ e.unit }}*<input name="unit" id="nomUnit" value="kg" required></label>
+      <label class="span-2">Mahsulot / xizmat nomi*<input name="name" id="nomName" required></label>
+      <label class="span-2">Mahsulotga izoh<input name="note" id="nomNote"></label>
+      <label>MXIK (IKPU)<input name="mxik" id="nomMxik"></label>
+      <label>MXIK o‘lchov<input name="mxik_unit_code" id="nomMxikUnit"></label>
+      <label>Shtrix-kod<input name="barcode" id="nomBarcode"></label>
+      <label>Ichki artikul<input name="sku" id="nomSku"></label>
+      <label>Buxgalteriya schyoti<input name="gl_account" id="nomGl"></label>
+      <label>Standart QQS<select name="vat_rate" id="nomVat"><option>12</option><option>0</option></select></label>
+      <label>Minimal qoldiq<input name="min_qty" id="nomMin" type="number" step="0.001" value="0"></label>
+    </div>
+    <div class="tmz-modal-foot">
+      <label class="tmz-switch"><input type="checkbox" name="active" id="nomActive" checked> {{ e.active }}</label>
+      <div class="tmz-modal-btns">
+        <button type="button" class="btn btn-outline" data-close="nomModal">{{ e.cancel }}</button>
+        <button type="submit" class="btn btn-primary">{{ e.save_card }}</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+<script>
+(function(){
+  const modal=document.getElementById('nomModal');
+  document.querySelector('[data-open="nomModal"]')?.addEventListener('click',()=>{modal.showModal();});
+  document.querySelector('[data-close="nomModal"]')?.addEventListener('click',()=>modal.close());
+  document.querySelectorAll('[data-edit-nom]').forEach(btn=>btn.addEventListener('click',()=>{
+    nomId.value=btn.dataset.id; nomName.value=btn.dataset.name; nomType.value=btn.dataset.type;
+    nomUnit.value=btn.dataset.unit; nomMxik.value=btn.dataset.mxik; nomSku.value=btn.dataset.sku;
+    nomBarcode.value=btn.dataset.barcode; nomGl.value=btn.dataset.gl; nomVat.value=btn.dataset.vat;
+    nomMin.value=btn.dataset.min; nomNote.value=btn.dataset.note; nomActive.checked=btn.dataset.active==='1';
+    modal.showModal();
+  }));
+})();
+</script>
+{% endblock %}

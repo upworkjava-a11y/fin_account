@@ -1,14 +1,128 @@
 {% extends 'base_app.html' %}
-{% block title %}{{ t.tmz_wh }} — {{ t.brand }}{% endblock %}
+{% block title %}{{ e.tab_wh }} — {{ t.brand }}{% endblock %}
 {% block content %}
-<h1 class="page-title">{{ t.tmz_wh }}</h1>
-<p class="page-sub">{{ t.mod_tmz }}</p>
-<div class="report-grid">
-  {% for w in warehouses %}
-  <article class="report-card">
-    <h3>{{ w.name }}</h3>
-    <p>{{ w.items }} ta mahsulot</p>
-  </article>
-  {% endfor %}
-</div>
+{% include 'inventory/_chrome.html' %}
+<section class="tmz-section">
+  <div class="tmz-toolbar">
+    <h2>{{ e.tab_wh }}</h2>
+    <div class="tmz-actions">
+      <a class="btn btn-outline btn-sm" href="{% url 'tmz_transfer_create' %}?{{ period_q }}">{% icon 'arrow-left-right' %}{{ e.add_transfer }}</a>
+      <button type="button" class="btn btn-primary btn-sm" data-open="whModal">{% icon 'plus' %}{{ e.add_wh }}</button>
+    </div>
+  </div>
+
+  <div class="panel-card tmz-card">
+    <h3>{{ e.wh_list }}</h3>
+    <div class="hr-table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>T/R</th><th>Ombor nomi va kodi</th><th>Ombor turi</th><th>Moddiy javobgar</th>
+            <th>Manzil / Telefon</th><th>SKU</th><th>Jami qoldiq</th><th>{{ e.status }}</th><th>{{ e.actions }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td>{{ r.n }}</td>
+            <td><strong>{{ r.wh.name }}</strong><br><small class="mono">{{ r.wh.code }}</small></td>
+            <td>{{ r.type_label }}</td>
+            <td>{{ r.mjs }}</td>
+            <td>{{ r.wh.address }}{% if r.wh.phone %}<br><small>{{ r.wh.phone }}</small>{% endif %}</td>
+            <td>{{ r.sku }} xil</td>
+            <td><strong>{{ r.value }} {{ e.som }}</strong></td>
+            <td><span class="badge {% if r.wh.active %}ok{% else %}muted{% endif %}">{% if r.wh.active %}{{ e.active }}{% else %}{{ e.inactive }}{% endif %}</span></td>
+            <td class="tmz-row-actions">
+              <button type="button" class="icon-btn" data-edit-wh
+                data-id="{{ r.wh.id }}" data-name="{{ r.wh.name }}" data-type="{{ r.wh.warehouse_type }}"
+                data-gl="{{ r.wh.gl_account }}" data-title="{{ r.wh.responsible_title }}" data-pinfl="{{ r.wh.responsible_pinfl }}"
+                data-contract="{{ r.wh.contract_number }}" data-address="{{ r.wh.address }}" data-phone="{{ r.wh.phone }}"
+                data-note="{{ r.wh.note }}" data-active="{{ r.wh.active|yesno:'1,0' }}">{% icon 'pencil' %}</button>
+              <a class="icon-btn" href="{% url 'tmz_transfer_create' %}?source={{ r.wh.id }}">{% icon 'arrow-left-right' %}</a>
+              <a class="icon-btn" href="{% url 'tmz_balances' %}?warehouse={{ r.wh.id }}&{{ period_q }}">{% icon 'boxes' %}</a>
+            </td>
+          </tr>
+          {% empty %}<tr><td colspan="9" class="empty">{{ e.empty }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel-card tmz-card" style="margin-top:var(--sp-4)">
+    <h3>{{ e.transfer_journal }}</h3>
+    <div class="hr-table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Hujjat</th><th>Sana</th><th>Qaysi ombordan</th><th>Qaysi omborga</th>
+            <th>Mahsulotlar</th><th>Jami</th><th>{{ e.status }}</th><th>Yuk xati</th><th>{{ e.actions }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in transfers %}
+          <tr>
+            <td>{{ r.t.number }}</td>
+            <td>{{ r.t.transferred_at|date:"d.m.Y" }}</td>
+            <td>{{ r.t.source.name }}</td>
+            <td>{{ r.t.destination.name }}</td>
+            <td>{{ r.products }}</td>
+            <td>{{ r.t.total_cost }} {{ e.som }}</td>
+            <td><span class="badge {{ r.badge.tone }}">{{ r.badge.label }}</span></td>
+            <td><button type="button" class="btn btn-outline btn-sm" disabled>{% icon 'file-text' %}{{ e.waybill_pdf }}</button></td>
+            <td class="tmz-row-actions">
+              <span class="icon-btn">{% icon 'eye' %}</span>
+              <span class="icon-btn">{% icon 'pencil' %}</span>
+              <span class="icon-btn danger">{% icon 'trash-2' %}</span>
+            </td>
+          </tr>
+          {% empty %}<tr><td colspan="9" class="empty">{{ e.empty }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<dialog class="tmz-modal" id="whModal">
+  <form method="post" action="{% url 'tmz_warehouse_save' %}" class="tmz-modal-card">
+    {% csrf_token %}
+    <input type="hidden" name="id" id="whId">
+    <h3>{{ e.new_wh }}</h3>
+    <div class="tmz-form-grid">
+      <label class="span-2">Ombor nomi*<input name="name" id="whName" required></label>
+      <label>Ombor turi*
+        <select name="warehouse_type" id="whType">
+          {% for code, label in type_labels.items %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Buxgalteriya schyoti<input name="gl_account" id="whGl"></label>
+      <label>Lavozimi<input name="responsible_title" id="whTitle" value="Ombor mudiri"></label>
+      <label>JShShIR<input name="responsible_pinfl" id="whPinfl" maxlength="14"></label>
+      <label>Shartnoma raqami<input name="contract_number" id="whContract"></label>
+      <label>Shartnoma sanasi<input type="date" name="contract_date"></label>
+      <label class="span-2">Manzil<input name="address" id="whAddress"></label>
+      <label>Telefon<input name="phone" id="whPhone"></label>
+      <label class="span-2">{{ e.note }}<textarea name="note" id="whNote" rows="2"></textarea></label>
+    </div>
+    <div class="tmz-modal-foot">
+      <label class="tmz-switch"><input type="checkbox" name="active" id="whActive" checked> {{ e.active }}</label>
+      <div class="tmz-modal-btns">
+        <button type="button" class="btn btn-outline" data-close="whModal">{{ e.cancel }}</button>
+        <button type="submit" class="btn btn-primary">{{ e.save_wh }}</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+<script>
+(function(){
+  const modal=document.getElementById('whModal');
+  document.querySelector('[data-open="whModal"]')?.addEventListener('click',()=>{ whId.value=''; modal.showModal(); });
+  document.querySelector('[data-close="whModal"]')?.addEventListener('click',()=>modal.close());
+  document.querySelectorAll('[data-edit-wh]').forEach(btn=>btn.addEventListener('click',()=>{
+    whId.value=btn.dataset.id; whName.value=btn.dataset.name; whType.value=btn.dataset.type;
+    whGl.value=btn.dataset.gl; whTitle.value=btn.dataset.title; whPinfl.value=btn.dataset.pinfl;
+    whContract.value=btn.dataset.contract; whAddress.value=btn.dataset.address; whPhone.value=btn.dataset.phone;
+    whNote.value=btn.dataset.note; whActive.checked=btn.dataset.active==='1'; modal.showModal();
+  }));
+})();
+</script>
 {% endblock %}

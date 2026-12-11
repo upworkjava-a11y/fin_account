@@ -1,0 +1,73 @@
+{% extends 'base_app.html' %}
+{% block title %}{{ e.tab_in }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'inventory/_chrome.html' %}
+<section class="tmz-section">
+  <div class="tmz-toolbar">
+    <h2>{{ e.tab_in }}</h2>
+    <div class="tmz-actions">
+      <a class="btn btn-primary btn-sm" href="{% url 'tmz_receipt_create' %}?{{ period_q }}">{% icon 'plus' %}{{ e.add_receipt }}</a>
+      <button type="button" class="btn btn-outline btn-sm tmz-excel" disabled>{% icon 'file-spreadsheet' %}{{ e.excel_export_full }}</button>
+    </div>
+  </div>
+  <form class="tmz-filters" method="get">
+    <input type="hidden" name="year" value="{{ tmz_year }}"><input type="hidden" name="month" value="{{ tmz_month }}">
+    <select name="kind">
+      <option value="">Kirim turi</option>
+      <option value="ehf" {% if filter_kind == 'ehf' %}selected{% endif %}>EHF orqali</option>
+      <option value="cash" {% if filter_kind == 'cash' %}selected{% endif %}>Naqd xarid</option>
+      <option value="production" {% if filter_kind == 'production' %}selected{% endif %}>Ishlab chiqarish</option>
+      <option value="other" {% if filter_kind == 'other' %}selected{% endif %}>Boshqa</option>
+    </select>
+    <select name="status">
+      <option value="">{{ e.status }}</option>
+      <option value="draft" {% if filter_status == 'draft' %}selected{% endif %}>{{ e.draft }}</option>
+      <option value="pending_activity" {% if filter_status == 'pending_activity' %}selected{% endif %}>{{ e.pending_activity }}</option>
+      <option value="confirmed" {% if filter_status == 'confirmed' %}selected{% endif %}>{{ e.confirmed }}</option>
+    </select>
+    <label class="tmz-search">{% icon 'search' %}<input name="q" value="{{ q }}" placeholder="Hujjat raqami, kontragent, mahsulot, MXIK"></label>
+    <button class="btn btn-primary btn-sm" type="submit">{{ e.find }}</button>
+  </form>
+
+  <form method="post" action="{% url 'tmz_receipt_confirm_activity' %}" class="panel-card tmz-card">
+    {% csrf_token %}
+    <div class="tmz-bulk">
+      <select name="activity" required>
+        <option value="">{{ e.activity }}</option>
+        {% for a in tmz_activities %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-primary btn-sm" type="submit">Tasdiqlash</button>
+    </div>
+    <div class="hr-table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th><input type="checkbox" onclick="document.querySelectorAll('.tmz-chk').forEach(c=>c.checked=this.checked)"></th>
+            <th>T/R</th><th>Hujjat raqami va sanasi</th><th>Kirim turi</th><th>{{ e.counterparty }}</th><th>{{ e.stir }}</th>
+            <th>Mahsulot</th><th>{{ e.warehouse }}</th><th>{{ e.qty }}</th><th>QQS va jami</th><th>{{ e.status }}</th><th>{{ e.actions }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td>{% if r.doc.status == 'pending_activity' %}<input class="tmz-chk" type="checkbox" name="ids" value="{{ r.doc.id }}">{% endif %}</td>
+            <td>{{ r.n }}</td>
+            <td><strong>{{ r.doc.number }}</strong><br><small>{{ r.doc.receipt_date|date:"d.m.Y" }}</small></td>
+            <td><span class="badge info">{{ r.kind_label }}</span></td>
+            <td>{{ r.doc.counterparty_name }}</td>
+            <td class="mono">{{ r.doc.stir }}</td>
+            <td>{% if r.product %}{{ r.product.name }}{% endif %}</td>
+            <td>{% if r.warehouse %}{{ r.warehouse.name }}{% else %}—{% endif %}</td>
+            <td>{{ r.qty }}</td>
+            <td>{{ r.doc.total_gross }} {{ e.som }}</td>
+            <td><span class="badge {{ r.badge.tone }}">{{ r.badge.label }}</span></td>
+            <td class="tmz-row-actions"><span class="icon-btn">{% icon 'eye' %}</span><span class="icon-btn">{% icon 'pencil' %}</span></td>
+          </tr>
+          {% empty %}<tr><td colspan="12" class="empty">{{ e.empty }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <footer class="tmz-foot"><span>Jami: {{ total }} ta yozuv</span><strong>{{ e.total_sum }}: {{ total_sum }} {{ e.som }}</strong></footer>
+  </form>
+</section>
+{% endblock %}

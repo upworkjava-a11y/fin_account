@@ -1,0 +1,40 @@
+{% extends 'base_app.html' %}
+{% block title %}{{ e.add_opening }} — {{ t.brand }}{% endblock %}
+{% block content %}
+<div class="tmz-form-page">
+  <div class="tmz-form-top">
+    <a class="btn btn-outline btn-sm" href="{% url 'tmz_balances' %}?{{ period_q }}">{% icon 'chevron-left' %}{{ e.tab_bal }}</a>
+    <h1 class="page-title">{{ e.add_opening }}</h1>
+  </div>
+  <form method="post" class="tmz-form">
+    {% csrf_token %}
+    <section class="panel-card tmz-block">
+      <div class="tmz-form-grid">
+        <label>Sana*<input type="date" name="as_of" value="{{ today }}" required></label>
+        <label>{{ e.warehouse }}*<select name="warehouse" required>{% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}</select></label>
+        <label>{{ e.activity }}<select name="activity"><option value="">—</option>{% for a in activities %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></label>
+        <label class="span-2">{{ e.note }}<input name="note"></label>
+      </div>
+    </section>
+    <section class="panel-card tmz-block">
+      <table class="data-table" id="opLines">
+        <thead><tr><th>Mahsulot</th><th>Miqdor</th><th>Birlik tannarx</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><input name="line_product" list="productList" required></td>
+            <td><input name="line_qty" type="number" step="0.001" value="1"></td>
+            <td><input name="line_cost" type="number" step="0.01" value="0"></td>
+          </tr>
+        </tbody>
+      </table>
+      <button type="button" class="btn btn-outline btn-sm" id="addOpRow">{% icon 'plus' %}{{ e.add_row }}</button>
+    </section>
+    <datalist id="productList">{% for p in products %}<option value="{{ p.name }}"></option>{% endfor %}</datalist>
+    <div class="tmz-sticky-foot">
+      <a class="btn btn-outline" href="{% url 'tmz_balances' %}">{{ e.cancel }}</a>
+      <button class="btn btn-primary" type="submit">{{ e.add_opening }}</button>
+    </div>
+  </form>
+</div>
+<script>document.getElementById('addOpRow')?.addEventListener('click',()=>{const tb=document.querySelector('#opLines tbody');tb.appendChild(tb.rows[0].cloneNode(true));});</script>
+{% endblock %}

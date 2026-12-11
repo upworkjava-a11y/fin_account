@@ -1,0 +1,67 @@
+{% extends 'base_app.html' %}
+{% block title %}{{ e.tab_out }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'inventory/_chrome.html' %}
+<section class="tmz-section">
+  <div class="tmz-toolbar">
+    <h2>{{ e.tab_out }}</h2>
+    <div class="tmz-actions">
+      <a class="btn btn-primary btn-sm" href="{% url 'tmz_issue_create' %}?{{ period_q }}&kind=sale">{% icon 'plus' %}{{ e.add_issue }}</a>
+      <button type="button" class="btn btn-outline btn-sm tmz-excel" disabled>{% icon 'file-spreadsheet' %}{{ e.excel_export_full }}</button>
+    </div>
+  </div>
+  <div class="tmz-kind-links">
+    <a href="{% url 'tmz_issue_create' %}?kind=sale">Sotuv</a>
+    <a href="{% url 'tmz_issue_create' %}?kind=production">Ishlab chiqarishga</a>
+    <a href="{% url 'tmz_issue_create' %}?kind=writeoff">Hisobdan chiqarish</a>
+    <a href="{% url 'tmz_issue_create' %}?kind=return">Vozvrat</a>
+    <a href="{% url 'tmz_issue_create' %}?kind=shortage">Kamomad</a>
+  </div>
+  <form class="tmz-filters" method="get">
+    <input type="hidden" name="year" value="{{ tmz_year }}"><input type="hidden" name="month" value="{{ tmz_month }}">
+    <select name="kind">
+      <option value="">Chiqim turi</option>
+      <option value="sale" {% if filter_kind == 'sale' %}selected{% endif %}>Sotuvga</option>
+      <option value="production" {% if filter_kind == 'production' %}selected{% endif %}>Ishlab chiqarishga</option>
+      <option value="writeoff" {% if filter_kind == 'writeoff' %}selected{% endif %}>Hisobdan chiqarish</option>
+      <option value="return" {% if filter_kind == 'return' %}selected{% endif %}>Vozvrat</option>
+      <option value="shortage" {% if filter_kind == 'shortage' %}selected{% endif %}>Kamomad</option>
+    </select>
+    <label class="tmz-search">{% icon 'search' %}<input name="q" value="{{ q }}" placeholder="Hujjat, kontragent"></label>
+    <button class="btn btn-primary btn-sm" type="submit">{{ e.find }}</button>
+  </form>
+  <div class="panel-card tmz-card">
+    <div class="hr-table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>T/R</th><th>Hujjat</th><th>Chiqim turi</th><th>{{ e.counterparty }}</th><th>Mahsulot</th>
+            <th>{{ e.warehouse }}</th><th>{{ e.qty }}</th><th>Summa</th><th>{{ e.status }}</th><th>{{ e.actions }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td>{{ r.n }}</td>
+            <td><strong>{{ r.doc.number }}</strong><br><small>{{ r.doc.issued_at|date:"d.m.Y H:i" }}</small></td>
+            <td><span class="badge {{ r.kind_tone }}">{{ r.kind_label }}</span></td>
+            <td>{{ r.doc.counterparty_name|default:"—" }}</td>
+            <td>{% if r.product %}{{ r.product.name }}{% endif %}</td>
+            <td>{{ r.doc.warehouse.name }}</td>
+            <td>{{ r.qty }}</td>
+            <td>{% if r.doc.total_sale %}{{ r.doc.total_sale }}{% else %}{{ r.doc.total_cost }}{% endif %} {{ e.som }}</td>
+            <td><span class="badge {{ r.badge.tone }}">{{ r.badge.label }}</span></td>
+            <td class="tmz-row-actions">
+              <span class="icon-btn">{% icon 'eye' %}</span>
+              <span class="icon-btn">{% icon 'pencil' %}</span>
+              <span class="icon-btn danger">{% icon 'trash-2' %}</span>
+            </td>
+          </tr>
+          {% empty %}<tr><td colspan="10" class="empty">{{ e.empty }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <footer class="tmz-foot"><span>Jami: {{ total }} ta yozuv</span><strong>{{ e.total_sum }}: {{ total_sum }} {{ e.som }}</strong></footer>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends 'base_app.html' %}
+{% block title %}{{ e.new_stocktake }} — {{ t.brand }}{% endblock %}
+{% block content %}
+<div class="tmz-form-page">
+  <div class="tmz-form-top">
+    <a class="btn btn-outline btn-sm" href="{% url 'tmz_stocktakes' %}?{{ period_q }}">{% icon 'chevron-left' %}{{ e.back_inv }}</a>
+    <h1 class="page-title">{{ e.new_stocktake }}</h1>
+  </div>
+  <form method="get" class="tmz-filters" style="margin-bottom:var(--sp-4)">
+    <label>{{ e.warehouse }}
+      <select name="warehouse" onchange="this.form.submit()">
+        <option value="">—</option>
+        {% for w in warehouses %}<option value="{{ w.id }}" {% if wh_id == w.id|stringformat:'s' %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <p class="tmz-info">{% icon 'info' %} Ombor tanlanganda faqat shu ombordagi tovarlar yuklanadi.</p>
+  </form>
+  {% if wh_id %}
+  <form method="post" class="tmz-form">
+    {% csrf_token %}
+    <input type="hidden" name="warehouse" value="{{ wh_id }}">
+    <section class="panel-card tmz-block">
+      <div class="tmz-form-grid">
+        <label>Sanasi va vaqti*<input type="datetime-local" name="taken_at" value="{{ now }}" required></label>
+        <label>Buyruq / Asos<input name="basis"></label>
+        <label>Komissiya raisi<input name="chair"></label>
+        <label>Komissiya a’zolari<input name="members" placeholder="A, B"></label>
+      </div>
+    </section>
+    <section class="panel-card tmz-block">
+      <h3>Sverka jadvali</h3>
+      <div class="hr-table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Mahsulot</th><th>Hisobdagi</th><th>Haqiqiy (fakt)</th><th>Birlik tannarx</th><th>Izoh</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ln in lines %}
+            <tr>
+              <td>{{ ln.product.name }}<input type="hidden" name="line_product_id" value="{{ ln.product.id }}"></td>
+              <td>{{ ln.book }}</td>
+              <td><input name="line_actual" type="number" step="0.001" value="{{ ln.actual }}"></td>
+              <td>{{ ln.unit }}</td>
+              <td><input name="line_comment"></td>
+            </tr>
+            {% empty %}<tr><td colspan="5" class="empty">{{ e.empty }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <div class="tmz-sticky-foot">
+      <a class="btn btn-outline" href="{% url 'tmz_stocktakes' %}">{{ e.cancel }}</a>
+      <button class="btn btn-outline" name="action" value="draft" type="submit">{{ e.save_progress }}</button>
+      <button class="btn btn-primary" name="action" value="confirm" type="submit">{{ e.confirm_stocktake }}</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

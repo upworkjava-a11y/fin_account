@@ -1,16 +1,37 @@
 {% extends 'base_app.html' %}
-{% block title %}{{ t.tmz_moves }} — {{ t.brand }}{% endblock %}
+{% block title %}{{ e.tab_mov }} — {{ t.brand }}{% endblock %}
 {% block content %}
-<h1 class="page-title">{{ t.tmz_moves }}</h1>
-<p class="page-sub">Kirim · Chiqim · Ko‘chirish · Inventarizatsiya</p>
-<div class="panel-card" style="padding:0;overflow:auto">
-  <table class="data-table">
-    <thead><tr><th>Sana</th><th>Operatsiya</th><th>Hujjat</th><th>Mahsulot</th><th>Miqdor</th></tr></thead>
-    <tbody>
-      {% for r in rows %}
-      <tr><td>{{ r.date }}</td><td>{{ r.type }}</td><td>{{ r.doc }}</td><td>{{ r.product }}</td><td>{{ r.qty }}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
+{% include 'inventory/_chrome.html' %}
+<section class="tmz-section">
+  <div class="tmz-toolbar">
+    <h2>{{ e.tab_mov }}</h2>
+  </div>
+  <form class="tmz-filters" method="get">
+    <input type="hidden" name="year" value="{{ tmz_year }}"><input type="hidden" name="month" value="{{ tmz_month }}">
+    <select name="warehouse">
+      <option value="">{{ e.warehouse }}: {{ e.all }}</option>
+      {% for w in warehouses %}<option value="{{ w.id }}" {% if wh_id == w.id|stringformat:'s' %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary btn-sm" type="submit">{{ e.find }}</button>
+  </form>
+  <div class="panel-card tmz-card">
+    <ul class="tmz-feed">
+      {% for k in rows %}
+      <li class="tmz-feed-item tone-{{ k.doc_type }}">
+        <span class="badge">{{ k.label|default:k.doc_type }}</span>
+        <div>
+          <strong>{{ k.product.name }}</strong>
+          <small>{{ k.occurred_at|date:"d.m.Y H:i" }} · {{ k.doc_number }} · {{ k.warehouse.name }} · {{ k.party }}</small>
+        </div>
+        <div class="tmz-feed-amt">
+          {% if k.qty_in %}<span class="pos">+{{ k.qty_in }}</span>{% endif %}
+          {% if k.qty_out %}<span class="neg">−{{ k.qty_out }}</span>{% endif %}
+          <small>{{ e.unit_cost }} {{ k.unit_cost }} · Qoldiq {{ k.balance_qty }}</small>
+        </div>
+      </li>
+      {% empty %}<li class="empty">{{ e.empty }}</li>{% endfor %}
+    </ul>
+    <footer class="tmz-foot"><span>Jami: {{ total }} ta yozuv</span></footer>
+  </div>
+</section>
 {% endblock %}

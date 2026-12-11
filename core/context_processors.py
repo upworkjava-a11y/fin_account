@@ -86,13 +86,8 @@ def site_context(request):
             ],
         ),
         _item(
-            'inventory', t['mod_tmz'], 'tmz_registry', ['/app/inventory/'], 'package',
-            [
-                (t['tmz_registry'], 'tmz_registry'),
-                (t['tmz_moves'], 'tmz_movements'),
-                (t['tmz_wh'], 'tmz_warehouses'),
-                (t['tmz_inv'], 'tmz_inventory'),
-            ],
+            # TMZ keeps its own in-page tab bar (inventory/_chrome.html).
+            'inventory', t['mod_tmz'], 'tmz_balances', ['/app/inventory/'], 'package',
         ),
         _item(
             # EHF keeps Kiruvchi / Chiquvchi / Qoralama in the page tab bar.

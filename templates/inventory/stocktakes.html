@@ -1,0 +1,45 @@
+{% extends 'base_app.html' %}
+{% block title %}{{ e.tab_inv }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'inventory/_chrome.html' %}
+<section class="tmz-section">
+  <div class="tmz-toolbar">
+    <h2>{{ e.tab_inv }}</h2>
+    <div class="tmz-actions">
+      <a class="btn btn-primary btn-sm" href="{% url 'tmz_stocktake_create' %}?{{ period_q }}">{% icon 'plus' %}{{ e.add_stocktake }}</a>
+    </div>
+  </div>
+  <div class="panel-card tmz-card">
+    <h3>{{ e.inv_journal }}</h3>
+    <div class="hr-table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Hujjat raqami va sanasi</th><th>{{ e.warehouse }}</th><th>Moddiy javobgar</th>
+            <th>Tekshirilgan</th><th>Ortiqcha (+)</th><th>Kamomad (−)</th><th>{{ e.status }}</th><th>{{ e.actions }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td><strong>{{ r.doc.number }}</strong><br><small>{{ r.doc.taken_at|date:"d.m.Y H:i" }}</small></td>
+            <td>{{ r.doc.warehouse.name }}</td>
+            <td>{{ r.mjs }}</td>
+            <td>{{ r.sku_count }} xil</td>
+            <td class="pos">+{{ r.doc.surplus_total }}</td>
+            <td class="neg">−{{ r.doc.shortage_total }}</td>
+            <td><span class="badge {{ r.badge.tone }}">{{ r.badge.label }}</span></td>
+            <td class="tmz-row-actions">
+              <span class="icon-btn">{% icon 'eye' %}</span>
+              {% if r.doc.status != 'confirmed' %}<span class="icon-btn">{% icon 'pencil' %}</span>{% endif %}
+              {% if r.doc.status == 'draft' %}<span class="icon-btn danger">{% icon 'trash-2' %}</span>{% endif %}
+            </td>
+          </tr>
+          {% empty %}<tr><td colspan="8" class="empty">{{ e.empty }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <footer class="tmz-foot"><span>Jami: {{ total }} ta yozuv</span></footer>
+  </div>
+</section>
+{% endblock %}

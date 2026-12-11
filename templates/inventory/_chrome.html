@@ -1,0 +1,39 @@
+<div class="tmz-head">
+  <div class="tmz-head-title">
+    <span class="tmz-cube">{% icon 'package' size=28 %}</span>
+    <div>
+      <h1 class="page-title">{{ e.title }}</h1>
+      <p class="page-sub">{{ e.sub }}</p>
+    </div>
+  </div>
+  <form class="tmz-global" method="get">
+    {% if request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
+    <label>{{ e.activity }}
+      <select name="activity" onchange="this.form.submit()">
+        <option value="">{{ e.all }}</option>
+        {% for a in tmz_activities %}
+          <option value="{{ a.id }}" {% if tmz_activity == a.id|stringformat:'s' %}selected{% endif %}>{{ a.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>{{ e.year }}
+      <select name="year" onchange="this.form.submit()">
+        {% for y in tmz_years %}
+          <option value="{{ y }}" {% if y == tmz_year %}selected{% endif %}>{{ y }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </form>
+</div>
+
+<nav class="tmz-months" aria-label="{{ e.year }}">
+  {% for m in tmz_months %}
+    <a class="tmz-month {% if m.active %}active{% endif %}" href="{{ m.url }}">{{ m.name }}</a>
+  {% endfor %}
+</nav>
+
+<nav class="tmz-tabs" aria-label="TMZ">
+  {% for t in tmz_tabs %}
+    <a class="tmz-tab {% if t.active %}active{% endif %}" href="{{ t.url }}">{% icon t.icon %}{{ t.label }}</a>
+  {% endfor %}
+</nav>
