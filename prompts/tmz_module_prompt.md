@@ -50,7 +50,7 @@ UI labels: Uzbek Latin as in the mockups for primary copy. Keep shell **UZ | RU 
 
 ### 1.3 Sub-tabs (exact order from mockups)
 1. **Nomenklatura** (image16–17)
-2. **TMZ qoldiqlari** (image1) — balances + kardex; export only
+2. **TMZ qoldiqlari** (image1) — balances + kardex; export only  
 3. **Kirim** (image2–3)
 4. **Chiqim** (image4–10)
 5. **Omborlar** (image11–13)

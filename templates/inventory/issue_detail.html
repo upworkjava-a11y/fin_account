@@ -1,0 +1,130 @@
+{% extends 'base_app.html' %}
+{% block title %}{{ issue.number }} — {{ t.brand }}{% endblock %}
+{% block content %}
+<div class="tmz-form-page">
+  <div class="tmz-form-top">
+    <a class="btn btn-outline btn-sm" href="{% url 'tmz_issues' %}?{{ period_q }}">{% icon 'chevron-left' %}{{ e.back_issues }}</a>
+    <h1 class="page-title">{{ issue.number }}</h1>
+    <span class="badge {{ badge.tone }}">{{ badge.label }}</span>
+    <div class="tmz-actions" style="margin-left:auto">
+      <a class="btn btn-outline btn-sm" href="{% url 'tmz_pdf_issue' issue.id %}">{% icon 'file-text' %}PDF</a>
+      {% if can_edit %}
+        <a class="btn btn-primary btn-sm" href="{% url 'tmz_issue_edit' issue.id %}">{% icon 'pencil' %}Tahrirlash</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <section class="panel-card tmz-block">
+    <h3>Asosiy ma’lumotlar</h3>
+    <div class="tmz-detail-grid">
+      <div><span>Chiqim turi</span><strong>{{ kind_label }}</strong></div>
+      <div><span>Sana</span><strong>{{ issue.issued_at|date:"d.m.Y H:i" }}</strong></div>
+      <div><span>{{ e.activity }}</span><strong>{% if issue.activity %}{{ issue.activity.name }}{% else %}—{% endif %}</strong></div>
+      <div><span>{{ e.warehouse }}</span><strong>{{ issue.warehouse.name }}</strong></div>
+      {% if issue.kind == 'sale' or issue.kind == 'return' %}
+      <div><span>{{ e.counterparty }}</span><strong>{{ issue.counterparty_name|default:"—" }}</strong></div>
+      <div><span>{{ e.stir }}</span><strong class="mono">{{ issue.stir|default:"—" }}</strong></div>
+      {% endif %}
+      {% if issue.kind == 'sale' %}
+      <div><span>Shartnoma</span><strong>{{ issue.contract_number|default:"—" }}</strong></div>
+      <div><span>Sotuv turi</span><strong>{{ issue.sale_type|default:"—" }}</strong></div>
+      {% endif %}
+      {% if issue.kind == 'writeoff' %}
+      <div><span>Sabab</span><strong>{{ issue.writeoff_reason|default:"—" }}</strong></div>
+      <div><span>Komissiya</span><strong>{{ issue.commission|default:"—" }}</strong></div>
+      {% endif %}
+      {% if issue.kind == 'production' %}
+      <div><span>Bo‘linma / sex</span><strong>{{ issue.production_shop|default:"—" }}</strong></div>
+      <div><span>Qabul qiluvchi</span><strong>{{ issue.production_receiver|default:"—" }}</strong></div>
+      <div><span>Buyurtma</span><strong>{{ issue.production_order|default:"—" }}</strong></div>
+      {% endif %}
+      {% if issue.kind == 'return' %}
+      <div><span>Asosiy kirim</span><strong>{% if issue.source_receipt %}{{ issue.source_receipt.number }}{% else %}—{% endif %}</strong></div>
+      <div><span>Sabab</span><strong>{{ issue.return_reason|default:"—" }}</strong></div>
+      {% endif %}
+      {% if issue.kind == 'shortage' %}
+      <div><span>Inventarizatsiya</span><strong>{{ issue.stocktake_ref|default:"—" }}</strong></div>
+      <div><span>Sabab</span><strong>{{ issue.shortage_reason|default:"—" }}</strong></div>
+      <div><span>Aybdorlik</span><strong>{% if issue.guilty_status == 'found' %}Aniqlandi{% elif issue.guilty_status == 'none' %}Aniqlanmadi{% else %}—{% endif %}</strong></div>
+      {% endif %}
+      {% if issue.power_of_attorney or issue.poa_number %}
+      <div><span>{{ e.poa_number }}</span><strong>{{ issue.poa_number|default:"—" }}</strong></div>
+      <div><span>{{ e.poa_date }}</span><strong>{% if issue.poa_date %}{{ issue.poa_date|date:"d.m.Y" }}{% else %}—{% endif %}</strong></div>
+      <div><span>{{ e.poa_pinfl }}</span><strong class="mono">{{ issue.poa_pinfl|default:"—" }}</strong></div>
+      <div><span>{{ e.poa_name }}</span><strong>{{ issue.poa_name|default:"—" }}</strong></div>
+      {% endif %}
+      <div class="span-2"><span>{{ e.note }}</span><strong>{{ issue.note|default:"—" }}</strong></div>
+    </div>
+  </section>
+
+  <section class="panel-card tmz-block">
+    <h3>Mahsulotlar</h3>
+    <div class="hr-table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>T/R</th><th>Mahsulot</th><th>{{ e.unit }}</th><th>{{ e.qty }}</th><th>{{ e.unit_cost }}</th>
+            {% if issue.kind == 'sale' %}
+            <th>Ustama %</th><th>Sotuv narxi</th><th>{{ e.delivery }}</th><th>QQS</th><th>Jami</th>
+            {% else %}
+            <th>Jami tannarx</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in lines %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td><strong>{{ line.product.name }}</strong></td>
+            <td>{{ line.product.unit }}</td>
+            <td>{{ line.qty }}</td>
+            <td>{{ line.unit_cost }}</td>
+            {% if issue.kind == 'sale' %}
+            <td>{{ line.markup_pct }}</td>
+            <td>{{ line.sale_price }}</td>
+            <td>{{ line.delivery }}</td>
+            <td>{{ line.vat_amount }}</td>
+            <td><strong>{{ line.total }}</strong></td>
+            {% else %}
+            <td><strong>{{ line.total }}</strong></td>
+            {% endif %}
+          </tr>
+          {% empty %}
+          <tr><td colspan="10" class="empty">{{ e.empty }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <footer class="tmz-foot">
+      <span>Jami tannarx: {{ issue.total_cost }}</span>
+      {% if issue.kind == 'sale' %}
+      <span>QQS: {{ issue.total_vat }} · Foyda: {{ issue.total_profit }}</span>
+      <strong>{{ e.total_sum }}: {{ issue.total_sale }} {{ e.som }}</strong>
+      {% else %}
+      <strong>{{ e.total_sum }}: {{ issue.total_cost }} {{ e.som }}</strong>
+      {% endif %}
+    </footer>
+  </section>
+
+  {% if signatories %}
+  <section class="panel-card tmz-block">
+    <h3>Dalolatnomaga imzo qo‘yuvchilar</h3>
+    <div class="hr-table-scroll">
+      <table class="data-table">
+        <thead><tr><th>F.I.Sh.</th><th>Lavozimi</th><th>Dalolatnomadagi roli</th><th>Imzo holati</th></tr></thead>
+        <tbody>
+          {% for s in signatories %}
+          <tr>
+            <td><strong>{{ s.full_name }}</strong></td>
+            <td>{{ s.title|default:"—" }}</td>
+            <td>{{ s.role|default:"—" }}</td>
+            <td>{% if s.signed %}<span class="badge success">Imzolangan</span>{% else %}<span class="badge warning">Kutilmoqda</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -36,7 +36,7 @@
               <button type="button" class="icon-btn" data-edit-wh
                 data-id="{{ r.wh.id }}" data-name="{{ r.wh.name }}" data-type="{{ r.wh.warehouse_type }}"
                 data-gl="{{ r.wh.gl_account }}" data-title="{{ r.wh.responsible_title }}" data-pinfl="{{ r.wh.responsible_pinfl }}"
-                data-contract="{{ r.wh.contract_number }}" data-address="{{ r.wh.address }}" data-phone="{{ r.wh.phone }}"
+                data-mjs="{{ r.wh.responsible_id|default:'' }}" data-contract="{{ r.wh.contract_number }}" data-address="{{ r.wh.address }}" data-phone="{{ r.wh.phone }}"
                 data-note="{{ r.wh.note }}" data-active="{{ r.wh.active|yesno:'1,0' }}">{% icon 'pencil' %}</button>
               <a class="icon-btn" href="{% url 'tmz_transfer_create' %}?source={{ r.wh.id }}">{% icon 'arrow-left-right' %}</a>
               <a class="icon-btn" href="{% url 'tmz_balances' %}?warehouse={{ r.wh.id }}&{{ period_q }}">{% icon 'boxes' %}</a>
@@ -70,9 +70,12 @@
             <td><span class="badge {{ r.badge.tone }}">{{ r.badge.label }}</span></td>
             <td>{% if r.t.status == 'confirmed' %}<a class="btn btn-outline btn-sm" href="{% url 'tmz_pdf_transfer' r.t.id %}">{% icon 'file-text' %}{{ e.waybill_pdf }}</a>{% else %}—{% endif %}</td>
             <td class="tmz-row-actions">
-              <span class="icon-btn">{% icon 'eye' %}</span>
-              <span class="icon-btn">{% icon 'pencil' %}</span>
-              <span class="icon-btn danger">{% icon 'trash-2' %}</span>
+              {% if r.t.status == 'confirmed' %}
+                <a class="icon-btn" href="{% url 'tmz_pdf_transfer' r.t.id %}" title="Yuk xati">{% icon 'eye' %}</a>
+              {% else %}
+                <span class="icon-btn muted" title="Qoralama">{% icon 'eye' %}</span>
+              {% endif %}
+              <span class="icon-btn muted" title="Tahrir yo‘q">{% icon 'pencil' %}</span>
             </td>
           </tr>
           {% empty %}<tr><td colspan="9" class="empty">{{ e.empty }}</td></tr>{% endfor %}
@@ -94,8 +97,23 @@
           {% for code, label in type_labels.items %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
         </select>
       </label>
-      <label>Buxgalteriya schyoti<input name="gl_account" id="whGl"></label>
-      <label>Lavozimi<input name="responsible_title" id="whTitle" value="Ombor mudiri"></label>
+      <label>Buxgalteriya schyoti
+        <select name="gl_account" id="whGl">
+          <option value="">Tanlang</option>
+          {% for g in gl_accounts %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Moddiy javobgar shaxs
+        <select name="responsible_id" id="whMjs">
+          <option value="">Tanlang</option>
+          {% for p in people %}
+            {% if p.id %}
+              <option value="{{ p.id }}" data-title="{{ p.title }}" data-name="{{ p.name }}">{{ p.name }}</option>
+            {% endif %}
+          {% endfor %}
+        </select>
+      </label>
+      <label>Lavozimi<input name="responsible_title" id="whTitle" class="is-readonly" readonly value="Ombor mudiri" tabindex="-1"></label>
       <label>JShShIR<input name="responsible_pinfl" id="whPinfl" maxlength="14"></label>
       <label>Shartnoma raqami<input name="contract_number" id="whContract"></label>
       <label>Shartnoma sanasi<input type="date" name="contract_date"></label>
@@ -119,10 +137,15 @@
   document.querySelector('[data-close="whModal"]')?.addEventListener('click',()=>modal.close());
   document.querySelectorAll('[data-edit-wh]').forEach(btn=>btn.addEventListener('click',()=>{
     whId.value=btn.dataset.id; whName.value=btn.dataset.name; whType.value=btn.dataset.type;
-    whGl.value=btn.dataset.gl; whTitle.value=btn.dataset.title; whPinfl.value=btn.dataset.pinfl;
+    whGl.value=btn.dataset.gl; whTitle.value=btn.dataset.title || 'Ombor mudiri'; whPinfl.value=btn.dataset.pinfl;
+    if(whMjs) whMjs.value=btn.dataset.mjs || '';
     whContract.value=btn.dataset.contract; whAddress.value=btn.dataset.address; whPhone.value=btn.dataset.phone;
     whNote.value=btn.dataset.note; whActive.checked=btn.dataset.active==='1'; modal.showModal();
   }));
+  document.getElementById('whMjs')?.addEventListener('change', function(){
+    const opt = this.selectedOptions[0];
+    if(whTitle) whTitle.value = opt?.dataset?.title || 'Ombor mudiri';
+  });
 })();
 </script>
 {% endblock %}

@@ -22,9 +22,23 @@
     <section class="panel-card tmz-block">
       <div class="tmz-form-grid">
         <label>Sanasi va vaqti*<input type="datetime-local" name="taken_at" value="{{ now }}" required></label>
-        <label>Buyruq / Asos<input name="basis"></label>
-        <label>Komissiya raisi<input name="chair"></label>
-        <label>Komissiya a’zolari<input name="members" placeholder="A, B"></label>
+        <label>Buyruq / Asos<input name="basis" placeholder="Buyruq №…"></label>
+        <label>Komissiya raisi*
+          <select name="chair" required>
+            <option value="">Tanlang</option>
+            {% for p in people %}
+              <option value="{{ p.name }}">{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Komissiya a’zolari*
+          <select name="members" multiple size="4" required>
+            {% for p in people %}
+              <option value="{{ p.name }}">{{ p.name }}</option>
+            {% endfor %}
+          </select>
+          <small class="tmz-section-hint">Ctrl+click bilan bir nechta tanlang</small>
+        </label>
       </div>
     </section>
     <section class="panel-card tmz-block">

@@ -1,31 +1,54 @@
 {% extends 'base_app.html' %}
-{% block title %}{{ e.new_issue }} — {{ t.brand }}{% endblock %}
+{% block title %}{% if editing %}{{ issue.number }}{% else %}{{ e.new_issue }}{% endif %} — {{ t.brand }}{% endblock %}
 {% block content %}
-<div class="tmz-form-page">
+<div class="tmz-form-page tmz-form-wide">
+  <nav class="tmz-breadcrumb" aria-label="breadcrumb">
+    <a href="{% url 'tmz_balances' %}?{{ period_q }}">TMZ</a>
+    <span>/</span>
+    <a href="{% url 'tmz_issues' %}?{{ period_q }}">{{ e.tab_out }}</a>
+    <span>/</span>
+    <span>{% if editing %}{{ issue.number }}{% else %}Yangi chiqim{% endif %}</span>
+  </nav>
+
   <div class="tmz-form-top">
-    <a class="btn btn-outline btn-sm" href="{% url 'tmz_issues' %}?{{ period_q }}">{% icon 'chevron-left' %}{{ e.back_issues }}</a>
-    <h1 class="page-title">{{ e.new_issue }}</h1>
+    <a class="btn btn-outline btn-sm" href="{% if editing %}{% url 'tmz_issue_detail' issue.id %}{% else %}{% url 'tmz_issues' %}?{{ period_q }}{% endif %}">{% icon 'chevron-left' %}{{ e.back_issues }}</a>
+    <h1 class="page-title">{% if editing %}{{ issue.number }} — tahrirlash{% else %}{{ e.new_issue }}{% endif %}</h1>
   </div>
-  <form method="post" class="tmz-form">
+
+  <form method="post" class="tmz-form" enctype="multipart/form-data" id="issueForm">
     {% csrf_token %}
-    <input type="hidden" name="kind" value="{{ kind }}">
+    {% if editing %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+
     <section class="panel-card tmz-block">
-      <div class="tmz-form-grid">
+      <div class="tmz-form-grid tmz-form-grid-3">
+        <label>Chiqim raqami*
+          <input class="is-readonly" value="{{ preview_number }}" readonly tabindex="-1">
+        </label>
         <label>Chiqim sanasi va vaqti*<input type="datetime-local" name="issued_at" value="{{ now }}" required></label>
         <label>Chiqim turi*
-          <select name="kind_display" disabled>
-            <option {% if kind == 'sale' %}selected{% endif %}>Sotuv (Mijozga)</option>
-            <option {% if kind == 'writeoff' %}selected{% endif %}>Hisobdan chiqarish</option>
-            <option {% if kind == 'production' %}selected{% endif %}>Ishlab chiqarishga chiqim</option>
-            <option {% if kind == 'return' %}selected{% endif %}>Yetkazib beruvchiga qaytarish</option>
-            <option {% if kind == 'shortage' %}selected{% endif %}>Kamomadni hisobdan chiqarish</option>
+          {% if editing %}
+            <input class="is-readonly" value="{{ kind_label }}" readonly tabindex="-1">
+          {% else %}
+            <select name="kind" id="issueKind" required>
+              {% for k, label in kind_choices.items %}
+                <option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          {% endif %}
+        </label>
+        <label>{{ e.activity }}*
+          <select name="activity">
+            {% for a in activities %}
+              <option value="{{ a.id }}" {% if editing and issue.activity_id == a.id %}selected{% elif not editing and forloop.first %}selected{% endif %}>{{ a.name }}</option>
+            {% endfor %}
           </select>
         </label>
-        <label>{{ e.activity }}
-          <select name="activity">{% for a in activities %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select>
-        </label>
         <label>Qaysi ombordan*
-          <select name="warehouse" required>{% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}</select>
+          <select name="warehouse" id="issueWarehouse" required>
+            {% for w in warehouses %}
+              <option value="{{ w.id }}" {% if editing and issue.warehouse_id == w.id %}selected{% endif %}>{{ w.name }}</option>
+            {% endfor %}
+          </select>
         </label>
       </div>
     </section>
@@ -33,203 +56,740 @@
     {% if kind == 'sale' %}
     <section class="panel-card tmz-block">
       <h3>Sotuv ma’lumotlari</h3>
-      <div class="tmz-form-grid">
-        <label>{{ e.counterparty }}*<input name="counterparty_name" required></label>
-        <label>{{ e.stir }}<input name="stir" maxlength="14"></label>
-        <label>Shartnoma<input name="contract_number"></label>
+      <div class="tmz-form-grid tmz-form-grid-3">
+        <label>{{ e.counterparty }}*
+          <select name="counterparty_name" id="issueParty" required>
+            <option value="">Tanlang</option>
+            {% for c in counterparties %}
+              <option value="{{ c.name }}" data-stir="{{ c.stir }}" {% if editing and issue.counterparty_name == c.name %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>{{ e.stir }}*<input name="stir" id="issueStir" maxlength="14" class="is-readonly" readonly value="{% if editing %}{{ issue.stir }}{% endif %}" required></label>
+        <label>Shartnoma<input name="contract_number" value="{% if editing %}{{ issue.contract_number }}{% endif %}" placeholder="№"></label>
+        <label>{{ e.attach }}
+          <span class="tmz-file-btn">
+            <label class="btn btn-outline btn-sm">{% icon 'paperclip' %}{{ e.attach }}<input type="file" name="attachment" hidden></label>
+            {% if editing and issue.attachment %}<small class="tmz-file-name">{{ issue.attachment.name }}</small>{% endif %}
+          </span>
+        </label>
         <fieldset class="span-2 tmz-radios">
           <legend>Sotuv turi</legend>
-          <label><input type="radio" name="sale_type" value="ehf" checked> EHF orqali</label>
-          <label><input type="radio" name="sale_type" value="pos"> Kassa apparati orqali</label>
-          <label><input type="radio" name="sale_type" value="cash"> Naqd sotuv</label>
+          <label><input type="radio" name="sale_type" value="ehf" {% if not editing or issue.sale_type == 'ehf' or not issue.sale_type %}checked{% endif %}> EHF orqali</label>
+          <label><input type="radio" name="sale_type" value="pos" {% if editing and issue.sale_type == 'pos' %}checked{% endif %}> Kassa apparati orqali</label>
+          <label><input type="radio" name="sale_type" value="cash" {% if editing and issue.sale_type == 'cash' %}checked{% endif %}> Naqd sotuv</label>
         </fieldset>
-        <label class="span-2 tmz-check"><input type="checkbox" name="poa" id="poaCheck"> {{ e.poa }}</label>
-        <div id="poaFields" class="tmz-form-grid span-2" hidden>
-          <label>{{ e.poa_number }}*<input name="poa_number"></label>
-          <label>{{ e.poa_date }}*<input type="date" name="poa_date"></label>
-          <label>{{ e.poa_pinfl }}*<input name="poa_pinfl" maxlength="14"></label>
-          <label>{{ e.poa_name }}*<input name="poa_name"></label>
+        <label class="span-3 tmz-check"><input type="checkbox" name="poa" id="poaCheck" {% if editing and issue.power_of_attorney %}checked{% endif %}> {{ e.poa }}</label>
+        <div id="poaFields" class="tmz-form-grid tmz-form-grid-3 span-3" {% if not editing or not issue.power_of_attorney %}hidden{% endif %}>
+          <label>{{ e.poa_number }}*<input name="poa_number" id="poaNumber" value="{% if editing %}{{ issue.poa_number }}{% endif %}"></label>
+          <label>{{ e.poa_date }}*<input type="date" name="poa_date" id="poaDate" value="{{ poa_date }}"></label>
+          <label>{{ e.poa_pinfl }}*<input name="poa_pinfl" id="poaPinfl" maxlength="14" value="{% if editing %}{{ issue.poa_pinfl }}{% endif %}"></label>
+          <label class="span-2">{{ e.poa_name }}*
+            <select name="poa_name" id="poaName">
+              <option value="">Tanlang</option>
+              {% for p in people %}
+                <option value="{{ p.name }}" {% if editing and issue.poa_name == p.name %}selected{% endif %}>{{ p.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
         </div>
-        <p class="span-2 tmz-doc-chip" id="ehfChip">{% icon 'file-text' %}<span>{{ e.ehf_draft }}</span></p>
       </div>
     </section>
+
     {% elif kind == 'writeoff' %}
     <section class="panel-card tmz-block">
       <h3>Hisobdan chiqarish ma’lumotlari</h3>
-      <div class="tmz-form-grid">
-        <label>Sababi*<select name="writeoff_reason">{% for r in writeoff_reasons %}<option>{{ r }}</option>{% endfor %}</select></label>
-        <label>Komissiya<input name="commission"></label>
-        <label class="span-2">{{ e.note }}<input name="note"></label>
+      <div class="tmz-form-grid tmz-form-grid-3">
+        <label>Sababi*
+          <select name="writeoff_reason" required>
+            {% for r in writeoff_reasons %}
+              <option {% if editing and issue.writeoff_reason == r %}selected{% endif %}>{{ r }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Komissiya tarkibi*
+          <select name="commission" multiple size="4" required>
+            {% for p in people %}
+              <option value="{{ p.name }}" {% if p.name in commission_selected %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+          <small class="tmz-section-hint">Ctrl+click bilan bir nechta tanlang</small>
+        </label>
+        <label>{{ e.attach }}
+          <span class="tmz-file-btn"><label class="btn btn-outline btn-sm">{% icon 'paperclip' %}{{ e.attach }}<input type="file" name="attachment" hidden></label></span>
+        </label>
+        <label class="span-3">{{ e.note }}<input name="note" value="{% if editing %}{{ issue.note }}{% endif %}"></label>
       </div>
-      <p class="tmz-doc-chip">{% icon 'file-text' %}<span>Hisobdan chiqarish dalolatnomasi — avtomatik PDF</span></p>
     </section>
+
     {% elif kind == 'production' %}
     <section class="panel-card tmz-block">
       <h3>Ishlab chiqarish ma’lumotlari</h3>
-      <div class="tmz-form-grid">
-        <label>Bo‘linma / sex<input name="production_shop"></label>
-        <label>Qabul qiluvchi<input name="production_receiver"></label>
-        <label>Buyurtma<input name="production_order"></label>
-        <label>{{ e.note }}<input name="note"></label>
+      <div class="tmz-form-grid tmz-form-grid-3">
+        <label>Qaysi bo‘linma / sexga
+          <select name="production_shop">
+            <option value="">Tanlang</option>
+            {% for w in warehouses %}
+              <option value="{{ w.name }}" {% if editing and issue.production_shop == w.name %}selected{% endif %}>{{ w.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Qabul qiluvchi usta / brigadir
+          <select name="production_receiver">
+            <option value="">Tanlang</option>
+            {% for p in people %}
+              <option value="{{ p.name }}" {% if editing and issue.production_receiver == p.name %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Ishlab chiqarish buyurtmasi<input name="production_order" value="{% if editing %}{{ issue.production_order }}{% endif %}"></label>
+        <label>{{ e.attach }}
+          <span class="tmz-file-btn"><label class="btn btn-outline btn-sm">{% icon 'paperclip' %}{{ e.attach }}<input type="file" name="attachment" hidden></label></span>
+        </label>
+        <label class="span-2">{{ e.note }}<input name="note" value="{% if editing %}{{ issue.note }}{% endif %}"></label>
       </div>
-      <p class="tmz-info">{% icon 'info' %} Ichki ishlab chiqarish operatsiyasi — tashqi EHF talab qilinmaydi.</p>
+      <p class="tmz-info">{% icon 'info' %} Ichki ishlab chiqarish operatsiyasi — tashqi EHF / PDF talab qilinmaydi.</p>
     </section>
+
     {% elif kind == 'return' %}
     <section class="panel-card tmz-block">
       <h3>Qaytarish ma’lumotlari</h3>
-      <div class="tmz-form-grid">
-        <label>{{ e.counterparty }}*<input name="counterparty_name" required></label>
-        <label>{{ e.stir }}<input name="stir"></label>
+      <div class="tmz-form-grid tmz-form-grid-3">
+        <label>{{ e.counterparty }}*
+          <select name="counterparty_name" id="returnParty" required>
+            <option value="">Tanlang</option>
+            {% for c in counterparties %}
+              <option value="{{ c.name }}" data-stir="{{ c.stir }}" {% if editing and issue.counterparty_name == c.name %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>{{ e.stir }}<input name="stir" id="returnStir" class="is-readonly" readonly value="{% if editing %}{{ issue.stir }}{% endif %}"></label>
         <label>Asosiy kirim hujjati
           <select name="source_receipt">
             <option value="">—</option>
-            {% for r in receipts %}<option value="{{ r.id }}">{{ r.number }} — {{ r.receipt_date|date:"d.m.Y" }}</option>{% endfor %}
+            {% for r in receipts %}
+              <option value="{{ r.id }}" {% if editing and issue.source_receipt_id == r.id %}selected{% endif %}>{{ r.number }} — {{ r.receipt_date|date:"d.m.Y" }}</option>
+            {% endfor %}
           </select>
         </label>
-        <label class="span-2">Qaytarish sababi<input name="return_reason"></label>
+        <label class="span-2">Qaytarish sababi<input name="return_reason" value="{% if editing %}{{ issue.return_reason }}{% endif %}"></label>
+        <label>{{ e.attach }}
+          <span class="tmz-file-btn"><label class="btn btn-outline btn-sm">{% icon 'paperclip' %}{{ e.attach }}<input type="file" name="attachment" hidden></label></span>
+        </label>
       </div>
-      <div class="tmz-doc-row">
-        <p class="tmz-doc-chip">{% icon 'file-text' %}<span>Qaytarish akti — Avtomatik PDF</span></p>
-        <p class="tmz-doc-chip">{% icon 'file-pen' %}<span>Tuzatuvchi EHF — Qoralama</span></p>
-      </div>
+      <p class="tmz-info">{% icon 'info' %} Narx va QQS asosiy kirim hujjatidan olinadi.</p>
     </section>
+
     {% elif kind == 'shortage' %}
     <section class="panel-card tmz-block">
       <h3>Kamomad ma’lumotlari</h3>
-      <div class="tmz-form-grid">
-        <label>Inventarizatsiya hujjati<input name="stocktake_ref"></label>
-        <label>Kamomad sababi<input name="shortage_reason"></label>
+      <div class="tmz-form-grid tmz-form-grid-3">
+        <label>Moddiy javobgar shaxs
+          <select name="mjs_name">
+            <option value="">Tanlang</option>
+            {% for p in people %}
+              <option value="{{ p.name }}" {% if editing and issue.mjs_name == p.name %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Inventarizatsiya hujjati
+          <select name="stocktake_ref">
+            <option value="">Tanlang</option>
+            {% for s in stocktakes %}
+              <option value="{{ s.number }}" {% if editing and issue.stocktake_ref == s.number %}selected{% endif %}>{{ s.number }} — {{ s.taken_at|date:"d.m.Y" }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Kamomad sababi<input name="shortage_reason" value="{% if editing %}{{ issue.shortage_reason }}{% endif %}"></label>
         <fieldset class="span-2 tmz-radios">
           <legend>Aybdorlik holati</legend>
-          <label><input type="radio" name="guilty_status" value="found"> Aybdor shaxs aniqlandi</label>
-          <label><input type="radio" name="guilty_status" value="none" checked> Aybdor aniqlanmadi</label>
+          <label><input type="radio" name="guilty_status" value="found" id="guiltyFound" {% if editing and issue.guilty_status == 'found' %}checked{% endif %}> Aybdor shaxs aniqlandi</label>
+          <label><input type="radio" name="guilty_status" value="none" id="guiltyNone" {% if not editing or issue.guilty_status != 'found' %}checked{% endif %}> Aybdor aniqlanmadi</label>
         </fieldset>
-        <label class="span-2">{{ e.note }}<input name="note"></label>
+        <label>{{ e.attach }}
+          <span class="tmz-file-btn"><label class="btn btn-outline btn-sm">{% icon 'paperclip' %}{{ e.attach }}<input type="file" name="attachment" hidden></label></span>
+        </label>
+        <label class="span-3">{{ e.note }}<input name="note" value="{% if editing %}{{ issue.note }}{% endif %}"></label>
+      </div>
+    </section>
+
+    <section class="panel-card tmz-block" id="guiltySection" {% if not editing or issue.guilty_status != 'found' %}hidden{% endif %}>
+      <div class="tmz-block-head">
+        <h3>Aybdor xodimlar <span class="badge warning">Tasdiqlash kutilmoqda</span></h3>
+        <button type="button" class="btn btn-outline btn-sm" id="addGuilty">{% icon 'plus' %} Aybdor xodim qo‘shish</button>
+      </div>
+      <div class="hr-table-scroll">
+        <table class="data-table" id="guiltyTable">
+          <thead>
+            <tr>
+              <th>Aybdor xodim</th><th>Undirish usuli</th><th>Javobgarlik asosi</th>
+              <th>Undiriladigan summa</th><th>Ulushi %</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if guilty_rows %}
+              {% for g in guilty_rows %}
+              <tr>
+                <td>
+                  <select name="guilty_name">
+                    <option value="">Tanlang</option>
+                    {% for p in people %}
+                      <option value="{{ p.name }}" {% if g.employee_name == p.name %}selected{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td>
+                  <select name="guilty_method">
+                    <option value="Kassaga to‘lov" {% if g.recover_method == 'Kassaga to‘lov' or g.recover_method == 'naqd' %}selected{% endif %}>Kassaga to‘lov</option>
+                    <option value="Ish haqidan ushlab qolish" {% if g.recover_method == 'Ish haqidan ushlab qolish' or g.recover_method == 'salary' %}selected{% endif %}>Ish haqidan ushlab qolish</option>
+                    <option value="Boshqa" {% if g.recover_method == 'Boshqa' or g.recover_method == 'other' %}selected{% endif %}>Boshqa</option>
+                  </select>
+                </td>
+                <td><label class="btn btn-outline btn-sm">{% icon 'paperclip' %}{{ e.attach }}<input type="file" name="guilty_file" hidden></label></td>
+                <td><input name="guilty_amount" type="number" step="0.01" value="{{ g.amount }}"></td>
+                <td><input name="guilty_share" type="number" step="0.01" value="{{ g.share_pct }}"></td>
+                <td><button type="button" class="icon-btn danger tmz-del-row">{% icon 'trash-2' %}</button></td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td>
+                  <select name="guilty_name">
+                    <option value="">Tanlang</option>
+                    {% for p in people %}
+                      <option value="{{ p.name }}" {% if forloop.counter <= 3 %}{% if forloop.counter == 1 %}selected{% endif %}{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td>
+                  <select name="guilty_method">
+                    <option value="Kassaga to‘lov">Kassaga to‘lov</option>
+                    <option value="Ish haqidan ushlab qolish">Ish haqidan ushlab qolish</option>
+                    <option value="Boshqa">Boshqa</option>
+                  </select>
+                </td>
+                <td><label class="btn btn-outline btn-sm">{% icon 'paperclip' %}{{ e.attach }}<input type="file" name="guilty_file" hidden></label></td>
+                <td><input name="guilty_amount" type="number" step="0.01" value="0"></td>
+                <td><input name="guilty_share" type="number" step="0.01" value="100"></td>
+                <td><button type="button" class="icon-btn danger tmz-del-row">{% icon 'trash-2' %}</button></td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
       </div>
     </section>
     {% endif %}
 
     <section class="panel-card tmz-block">
-      <div class="tmz-block-head"><h3>Mahsulotlar</h3></div>
+      <div class="tmz-block-head">
+        <h3>Mahsulotlar</h3>
+        <button type="button" class="btn btn-outline btn-sm" id="addIssueRow">{% icon 'plus' %}{{ e.add_row }}</button>
+      </div>
       <div class="hr-table-scroll">
-        <table class="data-table" id="issueLines">
+        <table class="data-table tmz-line-table" id="issueLines">
           <thead>
             <tr>
-              <th>Mahsulot</th>
-              <th>O‘lchov</th>
+              <th>T/R</th>
+              <th>Mahsulot nomi</th>
+              <th>O‘lchov birligi</th>
+              {% if kind == 'shortage' %}
+              <th>Hisobdagi qoldiq</th>
+              <th>Haqiqiy qoldiq</th>
+              <th>Kamomad miqdori</th>
+              {% elif kind == 'return' %}
+              <th>Kirimdagi soni</th>
+              <th>Qaytarish soni*</th>
+              {% else %}
               <th>Ombordagi qoldiq</th>
               <th>Chiqim soni*</th>
+              {% endif %}
               <th>Birlik tannarxi</th>
               {% if kind == 'sale' %}
-              <th>Ustama %</th>
-              <th>Sotuv narxi</th>
+              <th>Ustama (%)</th>
+              <th>Sotuv narxi (QQSsiz)</th>
+              <th>Yetkazib berish qiymati (QQSsiz)</th>
+              <th>QQS (%)</th>
+              <th>QQS summasi</th>
+              <th>Jami summa (QQS bilan)</th>
+              {% elif kind == 'return' %}
+              <th>Kirim narxi</th>
               <th>Yetkazib berish</th>
-              <th>QQS</th>
+              <th>QQS (%)</th>
+              <th>QQS summasi</th>
               <th>Jami</th>
+              {% elif kind == 'shortage' %}
+              <th>Jami tannarx</th>
+              <th class="guilty-only">Undiriladigan bozor narxi</th>
+              <th class="guilty-only">Jami zarar</th>
               {% else %}
               <th>Jami tannarx</th>
               {% endif %}
+              <th>Amallar</th>
             </tr>
           </thead>
           <tbody>
-            <tr class="tmz-line">
-              <td><input class="js-prod" name="line_product" list="productList" required></td>
-              <td><span class="js-unit muted">—</span></td>
-              <td><span class="js-stock muted">—</span></td>
-              <td><input class="js-qty" name="line_qty" type="number" step="0.001" value="1" required></td>
-              <td><span class="js-cost muted">0</span></td>
-              {% if kind == 'sale' %}
-              <td><input class="js-markup" name="line_markup" type="number" step="0.01" value="25"></td>
-              <td><span class="js-sale">0</span></td>
-              <td><span class="js-delivery">0</span></td>
-              <td><span class="js-vat">0</span></td>
-              <td><strong class="js-total">0</strong></td>
-              {% else %}
-              <td><strong class="js-total">0</strong></td>
-              {% endif %}
-            </tr>
+            {% if editing and lines %}
+              {% for line in lines %}
+              <tr class="tmz-line">
+                <td class="tmz-tr">{{ forloop.counter }}</td>
+                <td>
+                  <select class="js-prod" name="line_product" required>
+                    <option value="">Tanlang</option>
+                    {% for p in products %}
+                      <option value="{{ p.name }}" data-unit="{{ p.unit }}" {% if line.product.name == p.name %}selected{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td><span class="js-unit muted">{{ line.product.unit }}</span></td>
+                {% if kind == 'shortage' %}
+                <td><span class="js-stock muted">{{ line.book_qty }}</span></td>
+                <td><input class="js-actual" name="line_actual" type="number" step="0.001" value="{% if line.actual_qty != None %}{{ line.actual_qty }}{% else %}0{% endif %}"></td>
+                <td><input class="js-qty is-readonly" name="line_qty" type="number" step="0.001" value="{{ line.qty }}" readonly tabindex="-1"></td>
+                {% else %}
+                <td><span class="js-stock muted">{{ line.book_qty }}</span></td>
+                <td><input class="js-qty" name="line_qty" type="number" step="0.001" value="{{ line.qty }}" required></td>
+                {% endif %}
+                <td><span class="js-cost muted">{{ line.unit_cost }}</span></td>
+                {% if kind == 'sale' %}
+                <td>
+                  <select class="js-markup" name="line_markup">
+                    <option value="0" {% if line.markup_pct == 0 %}selected{% endif %}>0%</option>
+                    <option value="10" {% if line.markup_pct == 10 %}selected{% endif %}>10%</option>
+                    <option value="15" {% if line.markup_pct == 15 %}selected{% endif %}>15%</option>
+                    <option value="20" {% if line.markup_pct == 20 %}selected{% endif %}>20%</option>
+                    <option value="25" {% if line.markup_pct == 25 %}selected{% endif %}>25%</option>
+                    <option value="30" {% if line.markup_pct == 30 %}selected{% endif %}>30%</option>
+                    <option value="50" {% if line.markup_pct == 50 %}selected{% endif %}>50%</option>
+                  </select>
+                </td>
+                <td><span class="js-sale">{{ line.sale_price }}</span></td>
+                <td><span class="js-delivery">{{ line.delivery }}</span></td>
+                <td>
+                  <select class="js-vat-rate" name="line_vat">
+                    <option value="0" {% if line.vat_rate == 0 %}selected{% endif %}>0%</option>
+                    <option value="12" {% if line.vat_rate == 12 %}selected{% endif %}>12%</option>
+                  </select>
+                </td>
+                <td><span class="js-vat">{{ line.vat_amount }}</span></td>
+                <td><strong class="js-total">{{ line.total }}</strong></td>
+                {% elif kind == 'return' %}
+                <td><span class="js-sale">{{ line.sale_price }}</span><input type="hidden" name="line_markup" value="0"></td>
+                <td><span class="js-delivery">{{ line.delivery }}</span></td>
+                <td>
+                  <select class="js-vat-rate" name="line_vat">
+                    <option value="0" {% if line.vat_rate == 0 %}selected{% endif %}>0%</option>
+                    <option value="12" {% if line.vat_rate == 12 %}selected{% endif %}>12%</option>
+                  </select>
+                </td>
+                <td><span class="js-vat">{{ line.vat_amount }}</span></td>
+                <td><strong class="js-total">{{ line.total }}</strong></td>
+                {% elif kind == 'shortage' %}
+                <td><strong class="js-total">{{ line.total }}</strong><input type="hidden" name="line_markup" value="0"><input type="hidden" name="line_vat" value="0"></td>
+                <td class="guilty-only"><input class="js-market" name="line_market" type="number" step="0.01" value="{{ line.market_price }}"></td>
+                <td class="guilty-only"><strong class="js-loss">{{ line.loss_amount }}</strong></td>
+                {% else %}
+                <td><strong class="js-total">{{ line.total }}</strong><input type="hidden" name="line_markup" value="0"><input type="hidden" name="line_vat" value="0"></td>
+                {% endif %}
+                <td><button type="button" class="icon-btn danger tmz-del-line" title="O‘chirish">{% icon 'trash-2' %}</button></td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr class="tmz-line">
+                <td class="tmz-tr">1</td>
+                <td>
+                  <select class="js-prod" name="line_product" required>
+                    <option value="">Tanlang</option>
+                    {% for p in products %}
+                      <option value="{{ p.name }}" data-unit="{{ p.unit }}">{{ p.name }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td><span class="js-unit muted">—</span></td>
+                {% if kind == 'shortage' %}
+                <td><span class="js-stock muted">—</span></td>
+                <td><input class="js-actual" name="line_actual" type="number" step="0.001" value="0"></td>
+                <td><input class="js-qty is-readonly" name="line_qty" type="number" step="0.001" value="0" readonly tabindex="-1"></td>
+                {% else %}
+                <td><span class="js-stock muted">—</span></td>
+                <td><input class="js-qty" name="line_qty" type="number" step="0.001" value="1" required></td>
+                {% endif %}
+                <td><span class="js-cost muted">0</span></td>
+                {% if kind == 'sale' %}
+                <td>
+                  <select class="js-markup" name="line_markup">
+                    <option value="0">0%</option><option value="10">10%</option><option value="15">15%</option>
+                    <option value="20">20%</option><option value="25" selected>25%</option>
+                    <option value="30">30%</option><option value="50">50%</option>
+                  </select>
+                </td>
+                <td><span class="js-sale">0</span></td>
+                <td><span class="js-delivery">0</span></td>
+                <td>
+                  <select class="js-vat-rate" name="line_vat">
+                    <option value="0">0%</option>
+                    <option value="12" selected>12%</option>
+                  </select>
+                </td>
+                <td><span class="js-vat">0</span></td>
+                <td><strong class="js-total">0</strong></td>
+                {% elif kind == 'return' %}
+                <td><span class="js-sale">0</span><input type="hidden" name="line_markup" value="0"></td>
+                <td><span class="js-delivery">0</span></td>
+                <td>
+                  <select class="js-vat-rate" name="line_vat">
+                    <option value="0">0%</option>
+                    <option value="12" selected>12%</option>
+                  </select>
+                </td>
+                <td><span class="js-vat">0</span></td>
+                <td><strong class="js-total">0</strong></td>
+                {% elif kind == 'shortage' %}
+                <td><strong class="js-total">0</strong><input type="hidden" name="line_markup" value="0"><input type="hidden" name="line_vat" value="0"></td>
+                <td class="guilty-only"><input class="js-market" name="line_market" type="number" step="0.01" value="0"></td>
+                <td class="guilty-only"><strong class="js-loss">0</strong></td>
+                {% else %}
+                <td><strong class="js-total">0</strong><input type="hidden" name="line_markup" value="0"><input type="hidden" name="line_vat" value="0"></td>
+                {% endif %}
+                <td><button type="button" class="icon-btn danger tmz-del-line" title="O‘chirish">{% icon 'trash-2' %}</button></td>
+              </tr>
+            {% endif %}
           </tbody>
         </table>
       </div>
-      <button type="button" class="btn btn-outline btn-sm" id="addIssueRow">{% icon 'plus' %}{{ e.add_row }}</button>
-      <div class="tmz-totals" id="issueTotals">
-        <div><span>Jami tannarx</span><strong id="totCost">0</strong></div>
-        {% if kind == 'sale' %}
-        <div><span>Jami QQS</span><strong id="totVat">0</strong></div>
-        <div class="accent"><span>Jami to‘lovga</span><strong id="totSale">0</strong></div>
-        <div class="good"><span>Yalpi foyda</span><strong id="totProfit">0</strong></div>
-        {% endif %}
-      </div>
     </section>
 
-    <datalist id="productList">{% for p in products %}<option value="{{ p.name }}"></option>{% endfor %}</datalist>
+    {% if kind == 'shortage' or kind == 'writeoff' %}
+    <section class="panel-card tmz-block" id="signSection"{% if kind == 'shortage' %}{% if not editing or issue.guilty_status != 'found' %} hidden{% endif %}{% endif %}>
+      <div class="tmz-block-head">
+        <h3>Dalolatnomaga imzo qo‘yuvchilar</h3>
+        <button type="button" class="btn btn-outline btn-sm" id="addSign">{% icon 'plus' %} Imzo qo‘yuvchi qo‘shish</button>
+      </div>
+      <p class="tmz-section-hint">Komissiya a’zolari va tasdiqlovchilar — imzo holati tasdiqlashdan keyin yangilanadi.</p>
+      <div class="hr-table-scroll">
+        <table class="data-table" id="signTable">
+          <thead>
+            <tr>
+              <th>F.I.Sh.</th>
+              <th>Lavozimi</th>
+              <th>Dalolatnomadagi roli</th>
+              <th>Imzo holati</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in signatory_rows %}
+            <tr class="tmz-sign-row">
+              <td>
+                <select name="sign_name" class="js-sign-name">
+                  <option value="">Tanlang</option>
+                  {% for p in people %}
+                    <option value="{{ p.name }}" data-title="{{ p.title }}" {% if s.full_name == p.name %}selected{% endif %}>{{ p.name }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td><input name="sign_title" class="js-sign-title is-readonly" value="{{ s.title }}" readonly tabindex="-1"></td>
+              <td>
+                <select name="sign_role">
+                  {% for role in signatory_roles %}
+                    <option value="{{ role }}" {% if s.role == role %}selected{% endif %}>{{ role }}</option>
+                  {% endfor %}
+                  {% if s.role and s.role not in signatory_roles %}
+                    <option value="{{ s.role }}" selected>{{ s.role }}</option>
+                  {% endif %}
+                </select>
+              </td>
+              <td><span class="badge warning">{% icon 'clock' %} Kutilmoqda</span></td>
+              <td><button type="button" class="icon-btn danger tmz-del-row" title="O‘chirish">{% icon 'trash-2' %}</button></td>
+            </tr>
+            {% empty %}
+            <tr class="tmz-sign-row">
+              <td>
+                <select name="sign_name" class="js-sign-name">
+                  <option value="">Tanlang</option>
+                  {% for p in people %}
+                    <option value="{{ p.name }}" data-title="{{ p.title }}">{{ p.name }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td><input name="sign_title" class="js-sign-title is-readonly" value="" readonly tabindex="-1"></td>
+              <td>
+                <select name="sign_role">
+                  {% for role in signatory_roles %}
+                    <option value="{{ role }}">{{ role }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td><span class="badge warning">{% icon 'clock' %} Kutilmoqda</span></td>
+              <td><button type="button" class="icon-btn danger tmz-del-row" title="O‘chirish">{% icon 'trash-2' %}</button></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <template id="signRowTpl">
+        <tr class="tmz-sign-row">
+          <td>
+            <select name="sign_name" class="js-sign-name">
+              <option value="">Tanlang</option>
+              {% for p in people %}
+                <option value="{{ p.name }}" data-title="{{ p.title }}">{{ p.name }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><input name="sign_title" class="js-sign-title is-readonly" value="" readonly tabindex="-1"></td>
+          <td>
+            <select name="sign_role">
+              {% for role in signatory_roles %}
+                <option value="{{ role }}" {% if role == 'Komissiya a’zosi' %}selected{% endif %}>{{ role }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td><span class="badge warning">{% icon 'clock' %} Kutilmoqda</span></td>
+          <td><button type="button" class="icon-btn danger tmz-del-row" title="O‘chirish">{% icon 'trash-2' %}</button></td>
+        </tr>
+      </template>
+    </section>
+    {% endif %}
+
+    <div class="tmz-issue-foot">
+      <div class="tmz-doc-side">
+        {% if kind == 'sale' %}
+          <p class="tmz-doc-chip" id="ehfChip">{% icon 'file-text' %}<span>{% if editing and issue.power_of_attorney %}{{ e.ehf_poa }}{% else %}{{ e.ehf_draft }}{% endif %}</span></p>
+        {% elif kind == 'writeoff' %}
+          <p class="tmz-doc-chip">{% icon 'file-text' %}<span>Hisobdan chiqarish dalolatnomasi — Avtomatik PDF</span></p>
+        {% elif kind == 'production' %}
+          <p class="tmz-info">{% icon 'info' %} Ichki operatsiya</p>
+        {% elif kind == 'return' %}
+          <div class="tmz-doc-row">
+            <p class="tmz-doc-chip">{% icon 'file-text' %}<span>Qaytarish akti — Avtomatik PDF</span></p>
+            <p class="tmz-doc-chip">{% icon 'file-pen' %}<span>Tuzatuvchi EHF — Qoralama</span></p>
+          </div>
+        {% elif kind == 'shortage' %}
+          <p class="tmz-doc-chip" id="shortageChip">{% icon 'file-text' %}<span>Kamomadni hisobdan chiqarish dalolatnomasi</span></p>
+          <p class="tmz-info" id="shortageTip">{% icon 'info' %} Xarajat schyotiga (masalan 9430) o‘tkaziladi.</p>
+        {% endif %}
+      </div>
+      <div class="tmz-totals-card" id="issueTotals">
+        <div><span>Jami tannarx</span><strong id="totCost">0</strong></div>
+        {% if kind == 'sale' or kind == 'return' %}
+        <div><span>Yetkazib berish qiymati (QQSsiz)</span><strong id="totDelivery">0</strong></div>
+        <div><span>Jami QQS</span><strong id="totVat">0</strong></div>
+        <div class="accent"><span>{% if kind == 'return' %}Jami qaytarish summasi{% else %}Jami to‘lovga (QQS bilan){% endif %}</span><strong id="totSale">0</strong></div>
+        {% endif %}
+        {% if kind == 'sale' %}
+        <div class="good"><span>Yalpi foyda</span><strong id="totProfit">0</strong></div>
+        <small class="tmz-markup-hint" id="avgMarkup">Ustama: 25%</small>
+        {% endif %}
+        {% if kind == 'shortage' %}
+        <div class="guilty-only accent"><span>Undiriladigan jami zarar</span><strong id="totLoss">0</strong></div>
+        {% endif %}
+        {% if kind == 'writeoff' or kind == 'production' %}
+        <div class="accent"><span>Jami chiqim summasi (tannarx)</span><strong id="totSale">0</strong></div>
+        {% endif %}
+      </div>
+    </div>
 
     <div class="tmz-sticky-foot">
-      <a class="btn btn-outline" href="{% url 'tmz_issues' %}">{{ e.cancel }}</a>
-      <button class="btn btn-outline" name="action" value="draft" type="submit">{{ e.save_draft }}</button>
-      <button class="btn btn-primary" name="action" value="confirm" type="submit">{{ e.confirm_issue }}</button>
+      <p class="tmz-draft-hint">{% icon 'info' %} Qoralama ombor qoldig‘ini o‘zgartirmaydi</p>
+      <div class="tmz-foot-actions">
+        <a class="btn btn-outline" href="{% if editing %}{% url 'tmz_issue_detail' issue.id %}{% else %}{% url 'tmz_issues' %}{% endif %}">{{ e.cancel }}</a>
+        <button class="btn btn-outline" name="action" value="draft" type="submit">{{ e.save_draft }}</button>
+        <button class="btn btn-primary" name="action" value="confirm" type="submit" id="confirmBtn">{{ e.confirm_issue }}</button>
+      </div>
     </div>
   </form>
 </div>
+
 <script>
-const KIND = "{{ kind }}";
-const BALANCES = {{ balances_json|safe }};
-const PRODUCTS = {{ products_json|safe }};
-const poa=document.getElementById('poaCheck');
-const fields=document.getElementById('poaFields');
-const chip=document.getElementById('ehfChip');
-poa?.addEventListener('change',()=>{
-  fields.hidden=!poa.checked;
-  if(chip) chip.querySelector('span').textContent=poa.checked?"{{ e.ehf_poa }}":"{{ e.ehf_draft }}";
-});
-function whId(){ return document.querySelector('select[name=warehouse]')?.value || ''; }
-function fmt(n){ return (Math.round(n*100)/100).toLocaleString('ru-RU'); }
-function recalcRow(tr){
-  const name = tr.querySelector('.js-prod')?.value?.trim();
-  const qty = parseFloat(tr.querySelector('.js-qty')?.value || 0);
-  const markup = parseFloat(tr.querySelector('.js-markup')?.value || 0);
-  const pmeta = PRODUCTS.find(p => p.name === name);
-  const bal = (BALANCES[name] || {})[whId()] || {qty:0, unit:0};
-  if (tr.querySelector('.js-unit')) tr.querySelector('.js-unit').textContent = pmeta?.unit || '—';
-  if (tr.querySelector('.js-stock')) tr.querySelector('.js-stock').textContent = bal.qty;
-  if (tr.querySelector('.js-cost')) tr.querySelector('.js-cost').textContent = fmt(bal.unit);
-  const cost = bal.unit * qty;
-  if (KIND === 'sale') {
-    const sale = bal.unit * (1 + markup/100);
-    const delivery = sale * qty;
-    const vat = delivery * ((pmeta?.vat || 12)/100);
-    const total = delivery + vat;
-    tr.querySelector('.js-sale').textContent = fmt(sale);
-    tr.querySelector('.js-delivery').textContent = fmt(delivery);
-    tr.querySelector('.js-vat').textContent = fmt(vat);
-    tr.querySelector('.js-total').textContent = fmt(total);
-    return {cost, vat, sale: total};
+(function(){
+  const KIND = "{{ kind }}";
+  const BALANCES = {{ balances_json|safe }};
+  const PRODUCTS = {{ products_json|safe }};
+  const money = n => (Math.round((Number(n)||0)*100)/100).toLocaleString('uz-UZ', {maximumFractionDigits:2});
+  const num = v => { const n = parseFloat(String(v??'0').replace(/\s/g,'').replace(',','.')); return isNaN(n)?0:n; };
+
+  // Kind switch (create only)
+  document.getElementById('issueKind')?.addEventListener('change', (e)=>{
+    const u = new URL(window.location.href);
+    u.searchParams.set('kind', e.target.value);
+    window.location.href = u.toString();
+  });
+
+  const poa = document.getElementById('poaCheck');
+  const poaFields = document.getElementById('poaFields');
+  const chip = document.getElementById('ehfChip');
+  function syncPoa(){
+    if(!poa) return;
+    poaFields.hidden = !poa.checked;
+    if(chip) chip.querySelector('span').textContent = poa.checked
+      ? "{{ e.ehf_poa|escapejs }}"
+      : "{{ e.ehf_draft|escapejs }}";
   }
-  tr.querySelector('.js-total').textContent = fmt(cost);
-  return {cost, vat:0, sale:0};
-}
-function recalcAll(){
-  let cost=0, vat=0, sale=0;
-  document.querySelectorAll('#issueLines .tmz-line').forEach(tr=>{
-    const r = recalcRow(tr); cost+=r.cost; vat+=r.vat; sale+=r.sale;
+  poa?.addEventListener('change', syncPoa);
+
+  function syncGuilty(){
+    const found = document.getElementById('guiltyFound')?.checked;
+    const sec = document.getElementById('guiltySection');
+    const sign = document.getElementById('signSection');
+    const chipEl = document.getElementById('shortageChip');
+    const tip = document.getElementById('shortageTip');
+    if(sec) sec.hidden = !found;
+    if(sign) sign.hidden = !found;
+    document.querySelectorAll('.guilty-only').forEach(el => el.style.display = found ? '' : 'none');
+    if(chipEl) chipEl.querySelector('span').textContent = found
+      ? 'Kamomad va zararni undirish dalolatnomasi'
+      : 'Kamomadni hisobdan chiqarish dalolatnomasi';
+    if(tip) tip.hidden = !!found;
+  }
+  document.getElementById('guiltyFound')?.addEventListener('change', ()=>{ syncGuilty(); recalcAll(); });
+  document.getElementById('guiltyNone')?.addEventListener('change', ()=>{ syncGuilty(); recalcAll(); });
+
+  function whId(){ return document.getElementById('issueWarehouse')?.value || ''; }
+  function renumber(){
+    document.querySelectorAll('#issueLines tbody tr').forEach((tr,i)=>{
+      const c = tr.querySelector('.tmz-tr'); if(c) c.textContent = i+1;
+    });
+  }
+
+  function recalcRow(tr){
+    const name = tr.querySelector('.js-prod')?.value?.trim();
+    const pmeta = PRODUCTS.find(p => p.name === name);
+    const bal = (BALANCES[name] || {})[whId()] || {qty:0, unit:0};
+    if (tr.querySelector('.js-unit')) tr.querySelector('.js-unit').textContent = pmeta?.unit || '—';
+    if (tr.querySelector('.js-stock')) tr.querySelector('.js-stock').textContent = bal.qty + (pmeta?.unit ? ' '+pmeta.unit : '');
+    if (tr.querySelector('.js-cost')) tr.querySelector('.js-cost').textContent = money(bal.unit);
+
+    let qty = num(tr.querySelector('.js-qty')?.value);
+    if (KIND === 'shortage') {
+      const actual = num(tr.querySelector('.js-actual')?.value);
+      qty = Math.max(0, bal.qty - actual);
+      const qtyEl = tr.querySelector('.js-qty'); if(qtyEl) qtyEl.value = qty;
+    }
+    const cost = bal.unit * qty;
+    const markup = num(tr.querySelector('.js-markup')?.value);
+    const vatPct = num(tr.querySelector('.js-vat-rate')?.value ?? (pmeta?.vat ?? 12));
+
+    if (KIND === 'sale' || KIND === 'return') {
+      const sale = KIND === 'sale' ? bal.unit * (1 + markup/100) : bal.unit;
+      const delivery = sale * qty;
+      const vat = delivery * (vatPct/100);
+      const total = delivery + vat;
+      if (tr.querySelector('.js-sale')) tr.querySelector('.js-sale').textContent = money(sale);
+      if (tr.querySelector('.js-delivery')) tr.querySelector('.js-delivery').textContent = money(delivery);
+      if (tr.querySelector('.js-vat')) tr.querySelector('.js-vat').textContent = money(vat);
+      if (tr.querySelector('.js-total')) tr.querySelector('.js-total').textContent = money(total);
+      return {cost, vat, delivery, sale: total, markup};
+    }
+
+    if (tr.querySelector('.js-total')) tr.querySelector('.js-total').textContent = money(cost);
+    let loss = 0;
+    if (KIND === 'shortage' && document.getElementById('guiltyFound')?.checked) {
+      const market = num(tr.querySelector('.js-market')?.value);
+      loss = market * qty;
+      if (tr.querySelector('.js-loss')) tr.querySelector('.js-loss').textContent = money(loss);
+    }
+    return {cost, vat:0, delivery:0, sale: cost, markup:0, loss};
+  }
+
+  function recalcAll(){
+    let cost=0, vat=0, sale=0, delivery=0, markupSum=0, markupN=0, loss=0;
+    document.querySelectorAll('#issueLines .tmz-line').forEach(tr=>{
+      const r = recalcRow(tr);
+      cost+=r.cost; vat+=r.vat; sale+=r.sale; delivery+=r.delivery; loss+=(r.loss||0);
+      if(KIND==='sale'){ markupSum+=r.markup; markupN++; }
+    });
+    const set = (id,v)=>{ const el=document.getElementById(id); if(el) el.textContent = money(v)+' so‘m'; };
+    set('totCost', cost);
+    set('totVat', vat);
+    set('totDelivery', delivery);
+    set('totSale', sale);
+    set('totProfit', sale - vat - cost);
+    set('totLoss', loss);
+    const hint = document.getElementById('avgMarkup');
+    if(hint && markupN) hint.textContent = 'Ustama: ' + Math.round(markupSum/markupN) + '%';
+  }
+
+  function bindLines(){
+    document.querySelectorAll('#issueLines input, #issueLines select, #issueWarehouse').forEach(el=>{
+      el.removeEventListener('input', recalcAll);
+      el.removeEventListener('change', recalcAll);
+      el.addEventListener('input', recalcAll);
+      el.addEventListener('change', recalcAll);
+    });
+  }
+
+  document.getElementById('addIssueRow')?.addEventListener('click', ()=>{
+    const tb = document.querySelector('#issueLines tbody');
+    const tr = tb.rows[0].cloneNode(true);
+    tr.querySelectorAll('input').forEach(i=>{
+      if(i.classList.contains('js-qty') && !i.readOnly) i.value='1';
+      else if(i.classList.contains('js-actual')) i.value='0';
+      else if(i.type==='number') i.value='0';
+      else if(i.type!=='hidden') i.value='';
+    });
+    tr.querySelectorAll('select').forEach(s=>{
+      if(s.classList.contains('js-prod')) s.selectedIndex = 0;
+      else if(s.classList.contains('js-markup')) s.value='25';
+      else if(s.classList.contains('js-vat-rate')) s.value='12';
+    });
+    const unit = tr.querySelector('.js-unit'); if(unit) unit.textContent='—';
+    const stock = tr.querySelector('.js-stock'); if(stock) stock.textContent='—';
+    tb.appendChild(tr); renumber(); bindLines(); recalcAll();
   });
-  const elCost=document.getElementById('totCost'); if(elCost) elCost.textContent=fmt(cost)+' so‘m';
-  const elVat=document.getElementById('totVat'); if(elVat) elVat.textContent=fmt(vat)+' so‘m';
-  const elSale=document.getElementById('totSale'); if(elSale) elSale.textContent=fmt(sale)+' so‘m';
-  const elProfit=document.getElementById('totProfit'); if(elProfit) elProfit.textContent=fmt(sale-vat-cost)+' so‘m';
-}
-document.getElementById('addIssueRow')?.addEventListener('click',()=>{
-  const tb=document.querySelector('#issueLines tbody');
-  const tr=tb.rows[0].cloneNode(true);
-  tr.querySelectorAll('input').forEach(i=>{ if(i.classList.contains('js-qty')) i.value='1'; else if(i.classList.contains('js-markup')) i.value='25'; else i.value=''; });
-  tb.appendChild(tr); bindLines(); recalcAll();
-});
-function bindLines(){
-  document.querySelectorAll('#issueLines input, select[name=warehouse]').forEach(el=>{
-    el.removeEventListener('input', recalcAll); el.removeEventListener('change', recalcAll);
-    el.addEventListener('input', recalcAll); el.addEventListener('change', recalcAll);
+
+  function syncPartyStir(selId, stirId){
+    const sel = document.getElementById(selId);
+    const stir = document.getElementById(stirId);
+    if(!sel || !stir) return;
+    const apply = ()=>{ stir.value = sel.selectedOptions[0]?.dataset?.stir || ''; };
+    sel.addEventListener('change', apply);
+    apply();
+  }
+  syncPartyStir('issueParty', 'issueStir');
+  syncPartyStir('returnParty', 'returnStir');
+
+  document.getElementById('issueLines')?.addEventListener('click', e=>{
+    const btn = e.target.closest('.tmz-del-line');
+    if(!btn) return;
+    const tb = document.querySelector('#issueLines tbody');
+    if(tb.rows.length<=1) return;
+    btn.closest('tr').remove(); renumber(); recalcAll();
   });
-}
-bindLines(); recalcAll();
+
+  document.getElementById('addGuilty')?.addEventListener('click', ()=>{
+    const tb = document.querySelector('#guiltyTable tbody');
+    const tr = tb.rows[0].cloneNode(true);
+    tr.querySelectorAll('input').forEach(i=>{ if(i.type==='number') i.value = i.name==='guilty_share'?'100':'0'; else if(i.type!=='file') i.value=''; });
+    tb.appendChild(tr);
+  });
+  document.getElementById('addSign')?.addEventListener('click', ()=>{
+    const tpl = document.getElementById('signRowTpl');
+    const tb = document.querySelector('#signTable tbody');
+    if(tpl && tb){
+      tb.appendChild(tpl.content.cloneNode(true));
+    }
+  });
+  document.getElementById('signTable')?.addEventListener('change', e=>{
+    const sel = e.target.closest('.js-sign-name');
+    if(!sel) return;
+    const opt = sel.selectedOptions[0];
+    const title = sel.closest('tr')?.querySelector('.js-sign-title');
+    if(title) title.value = opt?.dataset?.title || '';
+  });
+  document.addEventListener('click', e=>{
+    const btn = e.target.closest('.tmz-del-row');
+    if(!btn) return;
+    const tb = btn.closest('tbody');
+    if(tb && tb.rows.length>1) btn.closest('tr').remove();
+  });
+
+  document.querySelector('[name=attachment]')?.addEventListener('change', function(){
+    let tip = this.closest('.tmz-file-btn')?.querySelector('.tmz-file-name');
+    if(!tip){ tip=document.createElement('small'); tip.className='tmz-file-name'; this.closest('.tmz-file-btn')?.appendChild(tip); }
+    tip.textContent = this.files?.[0]?.name || '';
+  });
+
+  syncPoa(); syncGuilty(); bindLines(); recalcAll();
+})();
 </script>
 {% endblock %}

@@ -21,7 +21,12 @@
         <thead><tr><th>Mahsulot</th><th>Miqdor</th><th>Birlik tannarx</th></tr></thead>
         <tbody>
           <tr>
-            <td><input name="line_product" list="productList" required></td>
+            <td>
+              <select name="line_product" required>
+                <option value="">Tanlang</option>
+                {% for p in products %}<option value="{{ p.name }}">{{ p.name }}</option>{% endfor %}
+              </select>
+            </td>
             <td><input name="line_qty" type="number" step="0.001" value="1"></td>
             <td><input name="line_cost" type="number" step="0.01" value="0"></td>
           </tr>
@@ -29,12 +34,19 @@
       </table>
       <button type="button" class="btn btn-outline btn-sm" id="addOpRow">{% icon 'plus' %}{{ e.add_row }}</button>
     </section>
-    <datalist id="productList">{% for p in products %}<option value="{{ p.name }}"></option>{% endfor %}</datalist>
     <div class="tmz-sticky-foot">
       <a class="btn btn-outline" href="{% url 'tmz_balances' %}">{{ e.cancel }}</a>
       <button class="btn btn-primary" type="submit">{{ e.add_opening }}</button>
     </div>
   </form>
 </div>
-<script>document.getElementById('addOpRow')?.addEventListener('click',()=>{const tb=document.querySelector('#opLines tbody');tb.appendChild(tb.rows[0].cloneNode(true));});</script>
+<script>
+document.getElementById('addOpRow')?.addEventListener('click',()=>{
+  const tb=document.querySelector('#opLines tbody');
+  const tr=tb.rows[0].cloneNode(true);
+  tr.querySelectorAll('input').forEach(i=>{ if(i.name==='line_qty') i.value='1'; else if(i.type==='number') i.value='0'; });
+  const sel=tr.querySelector('select[name=line_product]'); if(sel) sel.selectedIndex=0;
+  tb.appendChild(tr);
+});
+</script>
 {% endblock %}

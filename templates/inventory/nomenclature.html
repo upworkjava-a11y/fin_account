@@ -57,12 +57,17 @@
             <td>{{ r.obj.gl_account }}</td>
             <td>{{ r.obj.vat_rate }}%</td>
             <td class="tmz-row-actions">
-              <button type="button" class="icon-btn" title="{{ e.actions }}" data-edit-nom
+              <button type="button" class="icon-btn" title="Tahrirlash" data-edit-nom
                 data-id="{{ r.obj.id }}" data-name="{{ r.obj.name }}" data-type="{{ r.obj.item_type }}"
                 data-unit="{{ r.obj.unit }}" data-mxik="{{ r.obj.mxik }}" data-sku="{{ r.obj.sku }}"
                 data-barcode="{{ r.obj.barcode }}" data-gl="{{ r.obj.gl_account }}" data-vat="{{ r.obj.vat_rate }}"
                 data-min="{{ r.obj.min_qty }}" data-note="{{ r.obj.note }}" data-active="{{ r.obj.active|yesno:'1,0' }}">{% icon 'pencil' %}</button>
-              <span class="icon-btn muted">{% icon 'archive' %}</span>
+              <form method="post" action="{% url 'tmz_nomenclature_save' %}" class="tmz-inline-form" onsubmit="return confirm('Nomenklaturani arxivlaysizmi / faollashtirasizmi?');">
+                {% csrf_token %}
+                <input type="hidden" name="id" value="{{ r.obj.id }}">
+                <input type="hidden" name="toggle_active" value="1">
+                <button type="submit" class="icon-btn" title="{% if r.obj.active %}Arxivlash{% else %}Faollashtirish{% endif %}">{% icon 'archive' %}</button>
+              </form>
             </td>
           </tr>
           {% empty %}
@@ -85,15 +90,24 @@
         <option value="raw">Xomashyo</option><option value="goods">Tovar</option>
         <option value="finished">Tayyor mahsulot</option><option value="service">Xizmat</option>
       </select></label>
-      <label>{{ e.unit }}*<input name="unit" id="nomUnit" value="kg" required></label>
+      <label>{{ e.unit }}*
+        <select name="unit" id="nomUnit" required>
+          {% for u in units %}<option value="{{ u }}" {% if u == 'kg' %}selected{% endif %}>{{ u }}</option>{% endfor %}
+        </select>
+      </label>
       <label class="span-2">Mahsulot / xizmat nomi*<input name="name" id="nomName" required></label>
       <label class="span-2">Mahsulotga izoh<input name="note" id="nomNote"></label>
       <label>MXIK (IKPU)<input name="mxik" id="nomMxik"></label>
       <label>MXIK o‘lchov<input name="mxik_unit_code" id="nomMxikUnit"></label>
       <label>Shtrix-kod<input name="barcode" id="nomBarcode"></label>
       <label>Ichki artikul<input name="sku" id="nomSku"></label>
-      <label>Buxgalteriya schyoti<input name="gl_account" id="nomGl"></label>
-      <label>Standart QQS<select name="vat_rate" id="nomVat"><option>12</option><option>0</option></select></label>
+      <label>Buxgalteriya schyoti
+        <select name="gl_account" id="nomGl">
+          <option value="">Tanlang</option>
+          {% for g in gl_accounts %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Standart QQS<select name="vat_rate" id="nomVat"><option value="12">12%</option><option value="0">0%</option></select></label>
       <label>Minimal qoldiq<input name="min_qty" id="nomMin" type="number" step="0.001" value="0"></label>
     </div>
     <div class="tmz-modal-foot">

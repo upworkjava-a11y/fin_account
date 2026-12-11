@@ -53,9 +53,17 @@
             <td><span class="badge {{ r.badge.tone }}">{{ r.badge.label }}</span></td>
             <td class="tmz-row-actions">
               <a class="icon-btn" href="{% url 'tmz_pdf_issue' r.doc.id %}" title="PDF">{% icon 'file-text' %}</a>
-              <span class="icon-btn">{% icon 'eye' %}</span>
-              <span class="icon-btn">{% icon 'pencil' %}</span>
-              <span class="icon-btn danger">{% icon 'trash-2' %}</span>
+              <a class="icon-btn" href="{% url 'tmz_issue_detail' r.doc.id %}" title="Ko‘rish">{% icon 'eye' %}</a>
+              {% if r.doc.status == 'confirmed' %}
+                <span class="icon-btn muted" title="Tasdiqlangan — tahrir yo‘q">{% icon 'pencil' %}</span>
+                <span class="icon-btn danger muted" title="Tasdiqlangan — o‘chirish yo‘q">{% icon 'trash-2' %}</span>
+              {% else %}
+                <a class="icon-btn" href="{% url 'tmz_issue_edit' r.doc.id %}" title="Tahrirlash">{% icon 'pencil' %}</a>
+                <form method="post" action="{% url 'tmz_issue_delete' r.doc.id %}" class="tmz-inline-form" onsubmit="return confirm('Chiqimni o‘chirasizmi?');">
+                  {% csrf_token %}
+                  <button type="submit" class="icon-btn danger" title="O‘chirish">{% icon 'trash-2' %}</button>
+                </form>
+              {% endif %}
             </td>
           </tr>
           {% empty %}<tr><td colspan="10" class="empty">{{ e.empty }}</td></tr>{% endfor %}

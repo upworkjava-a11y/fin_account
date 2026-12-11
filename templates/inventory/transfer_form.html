@@ -1,49 +1,295 @@
 {% extends 'base_app.html' %}
 {% block title %}{{ e.new_transfer }} — {{ t.brand }}{% endblock %}
 {% block content %}
-<div class="tmz-form-page">
+<div class="tmz-form-page tmz-form-wide">
+  <nav class="tmz-breadcrumb" aria-label="breadcrumb">
+    <a href="{% url 'tmz_balances' %}?{{ period_q }}">TMZ</a>
+    <span>/</span>
+    <a href="{% url 'tmz_warehouses' %}?{{ period_q }}">{{ e.tab_wh }}</a>
+    <span>/</span>
+    <span>Ichki ko‘chirish</span>
+  </nav>
+
   <div class="tmz-form-top">
     <a class="btn btn-outline btn-sm" href="{% url 'tmz_warehouses' %}?{{ period_q }}">{% icon 'chevron-left' %}{{ e.back_wh }}</a>
     <h1 class="page-title">{{ e.new_transfer }}</h1>
   </div>
-  <form method="post" class="tmz-form">
+
+  <form method="post" class="tmz-form" id="transferForm">
     {% csrf_token %}
+
     <section class="panel-card tmz-block">
-      <h3>Hujjat va omborlar</h3>
-      <div class="tmz-form-grid">
-        <label>Sana va vaqt*<input type="datetime-local" name="transferred_at" value="{{ now }}" required></label>
+      <h3>Hujjat va omborlar ma’lumotlari</h3>
+      <div class="tmz-form-grid tmz-transfer-head">
+        <label>Hujjat raqami
+          <input class="is-readonly" value="{{ preview_number }}" readonly tabindex="-1">
+        </label>
+        <label>Ko‘chirish sanasi va vaqti*<input type="datetime-local" name="transferred_at" value="{{ now }}" required></label>
         <label>Qaysi ombordan*
-          <select name="source" required>{% for w in warehouses %}<option value="{{ w.id }}" {% if request.GET.source == w.id|stringformat:'s' %}selected{% endif %}>{{ w.name }}</option>{% endfor %}</select>
+          <select name="source" id="trSource" required>
+            {% for w in warehouses %}
+              <option value="{{ w.id }}" {% if request.GET.source == w.id|stringformat:'s' %}selected{% endif %}>{{ w.name }}</option>
+            {% endfor %}
+          </select>
+          <small class="tmz-mjs-hint" id="sourceMjs">Topshiruvchi mas’ul shaxs: —</small>
         </label>
         <label>Qaysi omborga*
-          <select name="destination" required>{% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}</select>
+          <select name="destination" id="trDest" required>
+            {% for w in warehouses %}
+              <option value="{{ w.id }}">{{ w.name }}</option>
+            {% endfor %}
+          </select>
+          <small class="tmz-mjs-hint" id="destMjs">Qabul qiluvchi mas’ul shaxs: —</small>
         </label>
-        <label class="span-2">{{ e.note }}<input name="note"></label>
-        <label>Topshirdi<input name="handed_by"></label>
-        <label>Qabul qildi<input name="received_by"></label>
+        <label>Ko‘chirish sababi / Izoh<input name="note" placeholder="Masalan: 1-sexga zaxira sifatida"></label>
       </div>
-      <p class="tmz-doc-chip">{% icon 'file-text' %}<span>Ichki ko‘chirish yuk xati</span></p>
     </section>
+
     <section class="panel-card tmz-block">
-      <div class="tmz-block-head"><h3>Mahsulotlar</h3></div>
-      <table class="data-table" id="trLines">
-        <thead><tr><th>Mahsulot</th><th>Miqdor</th></tr></thead>
-        <tbody>
-          <tr>
-            <td><input name="line_product" list="productList" required></td>
-            <td><input name="line_qty" type="number" step="0.001" value="1" required></td>
-          </tr>
-        </tbody>
-      </table>
-      <button type="button" class="btn btn-outline btn-sm" id="addTrRow">{% icon 'plus' %}{{ e.add_row }}</button>
+      <div class="tmz-block-head">
+        <h3>Mahsulotlar</h3>
+        <button type="button" class="btn btn-outline btn-sm" id="addTrRow">{% icon 'plus' %}{{ e.add_row|slice:"2:" }}</button>
+      </div>
+      <div class="hr-table-scroll">
+        <table class="data-table tmz-line-table" id="trLines">
+          <thead>
+            <tr>
+              <th>T/R</th>
+              <th>Mahsulot nomi</th>
+              <th>MXIK kodi</th>
+              <th>O‘lchov birligi</th>
+              <th>Ombordagi qoldiq</th>
+              <th>Ko‘chirish soni*</th>
+              <th>Birlik tannarxi</th>
+              <th>Jami summa (tannarx)</th>
+              <th>Amallar</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="tmz-line">
+              <td class="tmz-tr">1</td>
+              <td>
+                <select class="js-prod" name="line_product" required>
+                  <option value="">Tanlang</option>
+                </select>
+              </td>
+              <td><span class="js-mxik mono muted">—</span></td>
+              <td><span class="js-unit muted">—</span></td>
+              <td><span class="js-stock muted">—</span></td>
+              <td>
+                <input class="js-qty" name="line_qty" type="number" step="0.001" min="0.001" value="1" required>
+                <small class="tmz-qty-warn" hidden>Qoldiqdan oshmasin</small>
+              </td>
+              <td><span class="js-cost muted">0</span></td>
+              <td><strong class="js-total">0</strong></td>
+              <td><button type="button" class="icon-btn danger tmz-del-line" title="O‘chirish">{% icon 'trash-2' %}</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tmz-info" id="trEmpty" hidden>{% icon 'info' %} Tanlangan omborda ko‘chirish uchun qoldiq yo‘q.</p>
     </section>
-    <datalist id="productList">{% for p in products %}<option value="{{ p.name }}"></option>{% endfor %}</datalist>
+
+    <section class="panel-card tmz-block">
+      <h3>Topshirish va qabul qilish</h3>
+      <div class="tmz-form-grid">
+        <label>Topshirdi*
+          <select name="handed_by" id="handedBy" required>
+            <option value="">Tanlang</option>
+            {% for p in people %}
+              <option value="{{ p.name }}">{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Qabul qildi*
+          <select name="received_by" id="receivedBy" required>
+            <option value="">Tanlang</option>
+            {% for p in people %}
+              <option value="{{ p.name }}">{{ p.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <div class="tmz-issue-foot">
+      <div class="tmz-doc-side">
+        <p class="tmz-doc-chip">{% icon 'file-text' %}<span>Ichki ko‘chirish yuk xati</span></p>
+        <p class="tmz-section-hint">Avtomatik PDF — tasdiqlangandan so‘ng tayyorlanadi</p>
+      </div>
+      <div class="tmz-totals-card">
+        <div class="accent"><span>Jami ko‘chirilayotgan summa (tannarx)</span><strong id="totCost">0 so‘m</strong></div>
+      </div>
+    </div>
+
     <div class="tmz-sticky-foot">
-      <a class="btn btn-outline" href="{% url 'tmz_warehouses' %}">{{ e.cancel }}</a>
-      <button class="btn btn-outline" name="action" value="draft" type="submit">{{ e.save_draft }}</button>
-      <button class="btn btn-primary" name="action" value="confirm" type="submit">{{ e.confirm_transfer }}</button>
+      <p class="tmz-draft-hint">{% icon 'info' %} Qoralama ombor qoldig‘ini o‘zgartirmaydi</p>
+      <div class="tmz-foot-actions">
+        <a class="btn btn-outline" href="{% url 'tmz_warehouses' %}">{{ e.cancel }}</a>
+        <button class="btn btn-outline" name="action" value="draft" type="submit">{{ e.save_draft }}</button>
+        <button class="btn btn-primary" name="action" value="confirm" type="submit">{{ e.confirm_transfer }}</button>
+      </div>
     </div>
   </form>
 </div>
-<script>document.getElementById('addTrRow')?.addEventListener('click',()=>{const tb=document.querySelector('#trLines tbody');tb.appendChild(tb.rows[0].cloneNode(true));});</script>
+
+<script>
+(function(){
+  const WH = {{ warehouses_json|safe }};
+  const BALANCES = {{ balances_json|safe }};
+  const PRODUCTS = {{ products_json|safe }};
+  const money = n => (Math.round((Number(n)||0)*100)/100).toLocaleString('uz-UZ', {maximumFractionDigits:2});
+  const num = v => { const n = parseFloat(String(v??'0').replace(/\s/g,'').replace(',','.')); return isNaN(n)?0:n; };
+
+  function whMeta(id){
+    return WH.find(w => String(w.id) === String(id)) || {mjs:'—', title:''};
+  }
+  function syncWh(){
+    const src = whMeta(document.getElementById('trSource')?.value);
+    const dst = whMeta(document.getElementById('trDest')?.value);
+    const srcEl = document.getElementById('sourceMjs');
+    const dstEl = document.getElementById('destMjs');
+    if(srcEl) srcEl.textContent = 'Topshiruvchi mas’ul shaxs: ' + src.mjs + (src.title ? ' ('+src.title+')' : '');
+    if(dstEl) dstEl.textContent = 'Qabul qiluvchi mas’ul shaxs: ' + dst.mjs + (dst.title ? ' ('+dst.title+')' : '');
+    const handed = document.getElementById('handedBy');
+    const received = document.getElementById('receivedBy');
+    if(handed && (!handed.dataset.touched || handed.value === handed.dataset.auto)){
+      handed.value = src.mjs !== '—' ? src.mjs : '';
+      handed.dataset.auto = handed.value;
+    }
+    if(received && (!received.dataset.touched || received.value === received.dataset.auto)){
+      received.value = dst.mjs !== '—' ? dst.mjs : '';
+      received.dataset.auto = received.value;
+    }
+    recalcAll();
+  }
+  document.getElementById('handedBy')?.addEventListener('change', function(){ this.dataset.touched = '1'; });
+  document.getElementById('receivedBy')?.addEventListener('change', function(){ this.dataset.touched = '1'; });
+  function keepWarehousesDistinct(){
+    const src = document.getElementById('trSource');
+    const dst = document.getElementById('trDest');
+    if(!src || !dst || src.value !== dst.value) return;
+    for(const opt of dst.options){
+      if(opt.value && opt.value !== src.value){ dst.value = opt.value; break; }
+    }
+  }
+  document.getElementById('trSource')?.addEventListener('change', ()=>{ keepWarehousesDistinct(); syncWh(); refreshProducts(true); });
+  document.getElementById('trDest')?.addEventListener('change', ()=>{ keepWarehousesDistinct(); syncWh(); });
+
+  function sourceId(){ return document.getElementById('trSource')?.value || ''; }
+  function qtyText(n){
+    const x = Number(n) || 0;
+    if (Math.abs(x - Math.round(x)) < 1e-6) return String(Math.round(x));
+    return x.toLocaleString('uz-UZ', {maximumFractionDigits: 3});
+  }
+  function stocked(){
+    const wh = sourceId();
+    return PRODUCTS.filter(p => Number(((BALANCES[p.name] || {})[wh] || {}).qty) > 0);
+  }
+  function fillSelect(sel, preferred){
+    const items = stocked();
+    sel.replaceChildren();
+    const blank = document.createElement('option');
+    blank.value = '';
+    blank.textContent = 'Tanlang';
+    sel.appendChild(blank);
+    items.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.name;
+      opt.textContent = p.name;
+      sel.appendChild(opt);
+    });
+    if (preferred && items.some(p => p.name === preferred)) sel.value = preferred;
+    else if (preferred === undefined && items[0]) sel.value = items[0].name;
+    else sel.value = '';
+  }
+  function refreshProducts(keepCurrent){
+    document.querySelectorAll('#trLines .js-prod').forEach((sel, idx) => {
+      const pickFirst = idx === 0 && (!keepCurrent || !sel.value);
+      const preferred = pickFirst ? undefined : (keepCurrent ? sel.value : '');
+      fillSelect(sel, preferred);
+    });
+    const empty = document.getElementById('trEmpty');
+    if (empty) empty.hidden = stocked().length > 0;
+    recalcAll();
+  }
+  function renumber(){
+    document.querySelectorAll('#trLines tbody tr').forEach((tr,i)=>{
+      const c = tr.querySelector('.tmz-tr'); if(c) c.textContent = i+1;
+    });
+  }
+
+  function recalcRow(tr){
+    const name = tr.querySelector('.js-prod')?.value?.trim();
+    const pmeta = PRODUCTS.find(p => p.name === name);
+    const bal = name ? ((BALANCES[name] || {})[sourceId()] || {qty:0, unit:0}) : {qty:0, unit:0};
+    const qty = num(tr.querySelector('.js-qty')?.value);
+    if(tr.querySelector('.js-mxik')) tr.querySelector('.js-mxik').textContent = pmeta?.mxik || '—';
+    if(tr.querySelector('.js-unit')) tr.querySelector('.js-unit').textContent = pmeta?.unit || '—';
+    if(tr.querySelector('.js-stock')) tr.querySelector('.js-stock').textContent = name ? (qtyText(bal.qty) + (pmeta?.unit ? ' '+pmeta.unit : '')) : '—';
+    if(tr.querySelector('.js-cost')) tr.querySelector('.js-cost').textContent = name ? money(bal.unit) : '0';
+    const total = name ? bal.unit * qty : 0;
+    if(tr.querySelector('.js-total')) tr.querySelector('.js-total').textContent = money(total);
+    const qtyEl = tr.querySelector('.js-qty');
+    const over = !!(name && qty > bal.qty);
+    const warn = tr.querySelector('.tmz-qty-warn');
+    if(qtyEl){
+      qtyEl.classList.toggle('is-over', over);
+      qtyEl.setCustomValidity(over ? ('Ombordagi qoldiqdan oshmasin ('+qtyText(bal.qty)+')') : '');
+    }
+    if(warn){
+      warn.hidden = !over;
+      if(over) warn.textContent = 'Qoldiqdan oshmasin ('+qtyText(bal.qty)+')';
+    }
+    return total;
+  }
+
+  function recalcAll(){
+    let sum = 0;
+    document.querySelectorAll('#trLines .tmz-line').forEach(tr => { sum += recalcRow(tr); });
+    const el = document.getElementById('totCost');
+    if(el) el.textContent = money(sum) + ' so‘m';
+  }
+
+  function bind(){
+    document.querySelectorAll('#trLines .js-prod, #trLines .js-qty').forEach(el=>{
+      el.removeEventListener('input', recalcAll);
+      el.removeEventListener('change', recalcAll);
+      el.addEventListener('input', recalcAll);
+      el.addEventListener('change', recalcAll);
+    });
+  }
+
+  document.getElementById('addTrRow')?.addEventListener('click', ()=>{
+    const tb = document.querySelector('#trLines tbody');
+    const tr = tb.rows[0].cloneNode(true);
+    const qty = tr.querySelector('.js-qty');
+    if(qty){ qty.value = '1'; qty.classList.remove('is-over'); qty.setCustomValidity(''); }
+    const warn = tr.querySelector('.tmz-qty-warn');
+    if(warn) warn.hidden = true;
+    tb.appendChild(tr);
+    fillSelect(tr.querySelector('.js-prod'), '');
+    renumber(); bind(); recalcAll();
+  });
+
+  document.getElementById('trLines')?.addEventListener('click', e=>{
+    const btn = e.target.closest('.tmz-del-line');
+    if(!btn) return;
+    const tb = document.querySelector('#trLines tbody');
+    if(tb.rows.length<=1) return;
+    btn.closest('tr').remove(); renumber(); recalcAll();
+  });
+
+  // Prefer different destination from source on load
+  const src = document.getElementById('trSource');
+  const dst = document.getElementById('trDest');
+  if(src && dst && src.value === dst.value && dst.options.length > 1){
+    for(const opt of dst.options){
+      if(opt.value !== src.value){ dst.value = opt.value; break; }
+    }
+  }
+
+  syncWh(); refreshProducts(false); bind();
+})();
+</script>
 {% endblock %}

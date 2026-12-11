@@ -1,0 +1,106 @@
+{% extends 'base_app.html' %}
+{% block title %}{{ receipt.number }} — {{ t.brand }}{% endblock %}
+{% block content %}
+<div class="tmz-form-page">
+  <div class="tmz-form-top">
+    <a class="btn btn-outline btn-sm" href="{% url 'tmz_receipts' %}?{{ period_q }}">{% icon 'chevron-left' %}{{ e.back_receipts }}</a>
+    <h1 class="page-title">{{ receipt.number }}</h1>
+    <span class="badge {{ badge.tone }}">{{ badge.label }}</span>
+    <div class="tmz-actions" style="margin-left:auto">
+      {% if can_edit %}
+        <a class="btn btn-primary btn-sm" href="{% url 'tmz_receipt_edit' receipt.id %}">{% icon 'pencil' %}Tahrirlash</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <section class="panel-card tmz-block">
+    <h3>Asosiy ma’lumotlar</h3>
+    <div class="tmz-detail-grid">
+      <div><span>Kirim turi</span><strong>{{ kind_label }}</strong></div>
+      <div><span>Sana</span><strong>{{ receipt.receipt_date|date:"d.m.Y" }}</strong></div>
+      <div><span>Hujjat raqami</span><strong>{{ receipt.doc_number|default:receipt.number }}</strong></div>
+      <div><span>Hujjat sanasi</span><strong>{% if receipt.doc_date %}{{ receipt.doc_date|date:"d.m.Y" }}{% else %}—{% endif %}</strong></div>
+      <div><span>{{ e.activity }}</span><strong>{% if receipt.activity %}{{ receipt.activity.name }}{% else %}—{% endif %}</strong></div>
+      <div><span>{{ e.counterparty }}</span><strong>{{ receipt.counterparty_name|default:"—" }}</strong></div>
+      <div><span>{{ e.stir_pinfl }}</span><strong class="mono">{{ receipt.stir|default:"—" }}</strong></div>
+      <div><span>{{ e.warehouse }}</span><strong>{% if receipt.warehouse %}{{ receipt.warehouse.name }}{% else %}—{% endif %}</strong></div>
+      <div><span>{{ e.payment_type }}</span><strong>{{ receipt.payment_type|default:"—" }}</strong></div>
+      <div><span>{{ e.supporting_doc }}</span><strong>{% if receipt.attachment %}<a href="{{ receipt.attachment.url }}" target="_blank">{{ e.attach }}</a>{% else %}—{% endif %}</strong></div>
+      <div class="span-2"><span>QQS / tannarx</span><strong>
+        {% if receipt.vat_offset %}{{ e.vat_offset }} · {% endif %}
+        {% if receipt.add_to_cost %}{{ e.add_to_cost }} · {% endif %}
+        {% if receipt.proportional %}{{ e.proportional }} · {% endif %}
+        {% if receipt.period_expense %}{{ e.period_expense }}{% endif %}
+        {% if not receipt.vat_offset and not receipt.add_to_cost and not receipt.proportional and not receipt.period_expense %}—{% endif %}
+      </strong></div>
+      {% if receipt.power_of_attorney or receipt.poa_number %}
+      <div><span>{{ e.poa_number }}</span><strong>{{ receipt.poa_number|default:"—" }}</strong></div>
+      <div><span>{{ e.poa_date }}</span><strong>{% if receipt.poa_date %}{{ receipt.poa_date|date:"d.m.Y" }}{% else %}—{% endif %}</strong></div>
+      <div><span>{{ e.poa_pinfl }}</span><strong class="mono">{{ receipt.poa_pinfl|default:"—" }}</strong></div>
+      <div><span>{{ e.poa_name }}</span><strong>{{ receipt.poa_name|default:"—" }}</strong></div>
+      {% endif %}
+      <div class="span-2"><span>{{ e.note }}</span><strong>{{ receipt.note|default:"—" }}</strong></div>
+    </div>
+  </section>
+
+  <section class="panel-card tmz-block">
+    <h3>Mahsulotlar</h3>
+    <div class="hr-table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>T/R</th><th>{{ e.product_mxik }}</th><th>{{ e.unit }}</th><th>{{ e.warehouse }}</th>
+            <th>Soni</th><th>{{ e.price_ex_vat }}</th><th>{{ e.delivery }}</th><th>{{ e.vat_pct }}</th><th>{{ e.vat_sum }}</th><th>{{ e.line_total }}</th><th>{{ e.unit_cost }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in lines %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td><strong>{{ line.product.name }}</strong><br><small class="mono">{{ line.product.mxik|default:"—" }}</small></td>
+            <td>{{ line.product.unit }}</td>
+            <td>{% if line.warehouse %}{{ line.warehouse.name }}{% elif receipt.warehouse %}{{ receipt.warehouse.name }}{% else %}—{% endif %}</td>
+            <td>{{ line.qty }}</td>
+            <td>{{ line.price }}</td>
+            <td>{{ line.delivery }}</td>
+            <td>{{ line.vat_rate }}%</td>
+            <td>{{ line.vat_amount }}</td>
+            <td><strong>{{ line.total }}</strong></td>
+            <td>{{ line.unit_cost }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="11" class="empty">{{ e.empty }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <footer class="tmz-foot">
+      <span>QQSsiz: {{ receipt.total_net }} · QQS: {{ receipt.total_vat }}</span>
+      <strong>{{ e.total_sum }}: {{ receipt.total_gross }} {{ e.som }}</strong>
+    </footer>
+  </section>
+
+  {% if extras %}
+  <section class="panel-card tmz-block">
+    <h3>{{ e.extra_cost }}</h3>
+    <div class="hr-table-scroll">
+      <table class="data-table">
+        <thead><tr><th>{{ e.cost_type }}</th><th>{{ e.service_party }}</th><th>{{ e.doc_number }}</th><th>{{ e.extra_amount }}</th><th>{{ e.vat_pct }}</th><th>{{ e.alloc_method }}</th></tr></thead>
+        <tbody>
+          {% for x in extras %}
+          <tr>
+            <td>{{ x.cost_type }}</td>
+            <td>{{ x.counterparty_name }}</td>
+            <td>{{ x.doc_number }}</td>
+            <td>{{ x.amount }}</td>
+            <td>{{ x.vat_rate }}%</td>
+            <td>{% if x.alloc_method == 'qty' %}{{ e.alloc_qty }}{% else %}{{ e.alloc_value }}{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

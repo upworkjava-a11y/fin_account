@@ -67,7 +67,14 @@
             <td>{{ r.qty }}</td>
             <td>{{ r.doc.total_gross }} {{ e.som }}</td>
             <td><span class="badge {{ r.badge.tone }}">{{ r.badge.label }}</span></td>
-            <td class="tmz-row-actions"><span class="icon-btn">{% icon 'eye' %}</span><span class="icon-btn">{% icon 'pencil' %}</span></td>
+            <td class="tmz-row-actions">
+              <a class="icon-btn" href="{% url 'tmz_receipt_detail' r.doc.id %}" title="Ko‘rish">{% icon 'eye' %}</a>
+              {% if r.doc.status == 'confirmed' %}
+                <span class="icon-btn muted" title="Tasdiqlangan — tahrir yo‘q">{% icon 'pencil' %}</span>
+              {% else %}
+                <a class="icon-btn" href="{% url 'tmz_receipt_edit' r.doc.id %}" title="Tahrirlash">{% icon 'pencil' %}</a>
+              {% endif %}
+            </td>
           </tr>
           {% empty %}<tr><td colspan="12" class="empty">{{ e.empty }}</td></tr>{% endfor %}
         </tbody>
