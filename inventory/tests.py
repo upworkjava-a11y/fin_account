@@ -57,6 +57,44 @@ class TmzPagesTests(TestCase):
         self.assertEqual(resp.status_code, 302)
 
 
+class TmzExcelPdfTests(TestCase):
+    def setUp(self):
+        ensure_demo()
+
+    def test_excel_template_and_export(self):
+        client = guest_client()
+        self.assertEqual(client.get('/app/inventory/excel/template/nomenclature/').status_code, 200)
+        self.assertEqual(client.get('/app/inventory/excel/export/balances/').status_code, 200)
+        self.assertTrue(client.get('/app/inventory/excel/export/balances/').content[:2] == b'PK')
+
+    def test_issue_pdf(self):
+        client = guest_client()
+        issue = Issue.objects.filter(status=DocStatus.CONFIRMED).first()
+        self.assertIsNotNone(issue)
+        resp = client.get(f'/app/inventory/pdf/issue/{issue.pk}/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.content.startswith(b'%PDF'))
+
+    def test_period_lock_blocks_confirm(self):
+        from django.utils import timezone
+        from .models import PeriodLock
+        from .services import confirm_receipt
+
+        now = timezone.now()
+        PeriodLock.objects.update_or_create(year=now.year, month=now.month, defaults={'locked': True})
+        act = ActivityType.objects.first()
+        wh = Warehouse.objects.filter(active=True).first()
+        product = Nomenclature.objects.first()
+        r = Receipt.objects.create(
+            number='KR-LOCK/2026', receipt_date=now.date(), activity=act, warehouse=wh,
+        )
+        ReceiptLine.objects.create(
+            receipt=r, product=product, warehouse=wh, qty=Decimal('1'), price=Decimal('10'), unit_cost=Decimal('10'),
+        )
+        with self.assertRaises(ValueError):
+            confirm_receipt(r)
+
+
 class TmzKardexTests(TestCase):
     def setUp(self):
         self.act = ActivityType.objects.create(name='Savdo', is_default=True)

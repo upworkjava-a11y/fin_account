@@ -7,9 +7,12 @@
   <div class="tmz-toolbar">
     <h2>{{ e.tab_nom }}</h2>
     <div class="tmz-actions">
-      <button type="button" class="btn btn-outline btn-sm" disabled>{% icon 'download' %}{{ e.excel_tpl }}</button>
-      <button type="button" class="btn btn-outline btn-sm" disabled>{% icon 'upload' %}{{ e.excel_import }}</button>
-      <button type="button" class="btn btn-outline btn-sm tmz-excel" disabled>{% icon 'file-spreadsheet' %}{{ e.excel_export }}</button>
+      <a class="btn btn-outline btn-sm" href="{% url 'tmz_excel_template' 'nomenclature' %}">{% icon 'download' %}{{ e.excel_tpl }}</a>
+      <form class="tmz-inline-form" method="post" action="{% url 'tmz_excel_import' 'nomenclature' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <label class="btn btn-outline btn-sm">{% icon 'upload' %}{{ e.excel_import }}<input type="file" name="file" accept=".xlsx" hidden onchange="this.form.submit()"></label>
+      </form>
+      <a class="btn btn-outline btn-sm tmz-excel" href="{% url 'tmz_excel_export' 'nomenclature' %}">{% icon 'file-spreadsheet' %}{{ e.excel_export }}</a>
       <button type="button" class="btn btn-primary btn-sm" data-open="nomModal">{% icon 'plus' %}{{ e.add_product }}</button>
     </div>
   </div>

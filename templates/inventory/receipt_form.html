@@ -5,6 +5,9 @@
   <div class="tmz-form-top">
     <a class="btn btn-outline btn-sm" href="{% url 'tmz_receipts' %}?{{ period_q }}">{% icon 'chevron-left' %}{{ e.back_receipts }}</a>
     <h1 class="page-title">{{ e.new_receipt }}</h1>
+    <div class="tmz-actions" style="margin-left:auto">
+      <a class="btn btn-outline btn-sm" href="{% url 'tmz_excel_template' 'receipts' %}">{% icon 'download' %}{{ e.excel_tpl }}</a>
+    </div>
   </div>
   <form method="post" class="tmz-form">
     {% csrf_token %}

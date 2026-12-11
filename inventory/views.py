@@ -5,8 +5,11 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
+import json
+
 from django.contrib import messages
 from django.db.models import Q, Sum
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -15,6 +18,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from core.i18n_labels import resolve_lang
 
 from .access import guest_stop
+from . import excel_io
 from .labels import labels_for
 from .models import (
     ActivityType,
@@ -25,6 +29,7 @@ from .models import (
     Nomenclature,
     OpeningBalance,
     OpeningBalanceLine,
+    PeriodLock,
     Receipt,
     ReceiptExtraCost,
     ReceiptLine,
@@ -35,6 +40,7 @@ from .models import (
     Warehouse,
     WarehouseTransfer,
 )
+from . import pdfs as tmz_pdfs
 from .seed import ensure_demo
 from .services import (
     confirm_issue,
@@ -44,6 +50,7 @@ from .services import (
     confirm_transfer,
     money,
     next_number,
+    period_locked,
     period_movement_totals,
     qty,
 )
@@ -123,6 +130,7 @@ def _shell(request, tab: str) -> dict:
             'key': key, 'label': label, 'icon': icon,
             'active': key == tab, 'url': reverse(url_name) + q,
         })
+    locked = PeriodLock.objects.filter(year=year, month=month, locked=True).exists()
     return {
         'e': e,
         'tab': tab,
@@ -133,6 +141,7 @@ def _shell(request, tab: str) -> dict:
         'tmz_years': years,
         'tmz_activities': activities,
         'tmz_activity': activity_id,
+        'tmz_period_locked': locked,
         'period_q': f'year={year}&month={month}' + (f'&activity={activity_id}' if activity_id else ''),
     }
 
@@ -553,12 +562,22 @@ def tmz_issue_create(request):
         'receipts': Receipt.objects.filter(status=DocStatus.CONFIRMED).order_by('-receipt_date')[:50],
         'writeoff_reasons': WRITEOFF_REASONS,
         'now': timezone.now().strftime('%Y-%m-%dT%H:%M'),
-        'balances': {
-            f'{b.product_id}:{b.warehouse_id}': {'qty': str(b.qty), 'unit': str(b.unit_cost)}
-            for b in StockBalance.objects.all()
-        },
+        'balances_json': json.dumps(_balances_map(), ensure_ascii=False),
+        'products_json': json.dumps([
+            {'name': p.name, 'unit': p.unit, 'vat': float(p.vat_rate)}
+            for p in Nomenclature.objects.filter(active=True)
+        ], ensure_ascii=False),
     })
     return render(request, 'inventory/issue_form.html', ctx)
+
+
+def _balances_map():
+    data = {}
+    for b in StockBalance.objects.select_related('product'):
+        data.setdefault(b.product.name, {})[str(b.warehouse_id)] = {
+            'qty': float(b.qty), 'unit': float(b.unit_cost),
+        }
+    return data
 
 
 def _parse_date(raw):
@@ -836,6 +855,135 @@ def tmz_opening_create(request):
         'today': timezone.now().date().isoformat(),
     })
     return render(request, 'inventory/opening_form.html', ctx)
+
+
+# ---------- Excel ----------
+
+def _xlsx_response(payload: bytes, filename: str) -> HttpResponse:
+    response = HttpResponse(
+        payload,
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+
+@require_safe
+def tmz_excel_template(request, kind: str):
+    if kind == 'nomenclature':
+        return _xlsx_response(excel_io.nomenclature_template(), 'tmz_nomenclature_template.xlsx')
+    if kind == 'receipts':
+        return _xlsx_response(excel_io.receipt_template(), 'tmz_receipts_template.xlsx')
+    return redirect('tmz_balances')
+
+
+@require_safe
+def tmz_excel_export(request, kind: str):
+    year, month, activity_id = _period(request)
+    if kind == 'nomenclature':
+        return _xlsx_response(excel_io.nomenclature_export(Nomenclature.objects.all()), 'tmz_nomenclature.xlsx')
+    if kind == 'receipts':
+        qs = Receipt.objects.filter(receipt_date__year=year, receipt_date__month=month)
+        return _xlsx_response(excel_io.receipts_export(qs), f'tmz_receipts_{year}_{month:02d}.xlsx')
+    if kind == 'issues':
+        qs = Issue.objects.filter(issued_at__year=year, issued_at__month=month)
+        return _xlsx_response(excel_io.issues_export(qs), f'tmz_issues_{year}_{month:02d}.xlsx')
+    if kind == 'balances':
+        wh_id = request.GET.get('warehouse') or ''
+        totals = period_movement_totals(
+            year, month,
+            int(wh_id) if wh_id.isdigit() else None,
+            int(activity_id) if str(activity_id).isdigit() else None,
+        )
+        products = {p.pk: p for p in Nomenclature.objects.filter(pk__in=[r['product_id'] for r in totals])}
+        warehouses = {w.pk: w for w in Warehouse.objects.filter(pk__in=[r['warehouse_id'] for r in totals])}
+        rows = []
+        for r in totals:
+            p, w = products.get(r['product_id']), warehouses.get(r['warehouse_id'])
+            if p and w:
+                rows.append({
+                    'product': p, 'warehouse': w,
+                    'open': r['open_qty'], 'qin': r['qty_in'], 'qout': r['qty_out'],
+                    'close': r['close_qty'], 'cost': r['close_cost'],
+                })
+        return _xlsx_response(excel_io.balances_export(rows), f'tmz_balances_{year}_{month:02d}.xlsx')
+    return redirect('tmz_balances')
+
+
+@require_http_methods(['POST'])
+def tmz_excel_import(request, kind: str):
+    blocked = guest_stop(request, 'tmz_nomenclature' if kind == 'nomenclature' else 'tmz_receipts')
+    if blocked:
+        return blocked
+    upload = request.FILES.get('file')
+    if not upload:
+        messages.error(request, 'Fayl tanlanmagan')
+        return redirect('tmz_nomenclature' if kind == 'nomenclature' else 'tmz_receipts')
+    if kind == 'nomenclature':
+        created, errors = excel_io.import_nomenclature(upload)
+        messages.success(request, f'Import: {created} ta yangi kartochka')
+        for err in errors[:5]:
+            messages.warning(request, err)
+        return redirect('tmz_nomenclature')
+    if kind == 'receipts':
+        activity = ActivityType.objects.filter(pk=request.POST.get('activity') or 0).first()
+        created, errors = excel_io.import_receipts(upload, activity=activity)
+        messages.success(request, f'Import: {created} ta kirim')
+        for err in errors[:5]:
+            messages.warning(request, err)
+        return redirect('tmz_receipts')
+    return redirect('tmz_balances')
+
+
+# ---------- PDFs ----------
+
+@require_safe
+def tmz_pdf_transfer(request, pk: int):
+    transfer = get_object_or_404(WarehouseTransfer, pk=pk)
+    payload = tmz_pdfs.transfer_waybill(transfer)
+    response = HttpResponse(payload, content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{transfer.number or "transfer"}.pdf"'
+    return response
+
+
+@require_safe
+def tmz_pdf_issue(request, pk: int):
+    issue = get_object_or_404(Issue, pk=pk)
+    payload = tmz_pdfs.issue_act(issue)
+    response = HttpResponse(payload, content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{issue.number or "issue"}.pdf"'
+    return response
+
+
+@require_safe
+def tmz_pdf_stocktake(request, pk: int):
+    stocktake = get_object_or_404(Stocktake, pk=pk)
+    payload = tmz_pdfs.stocktake_act(stocktake)
+    response = HttpResponse(payload, content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{stocktake.number or "stocktake"}.pdf"'
+    return response
+
+
+# ---------- Period lock ----------
+
+@require_POST
+def tmz_period_lock(request):
+    blocked = guest_stop(request, 'tmz_balances')
+    if blocked:
+        return blocked
+    year, month, _ = _period(request)
+    try:
+        year = int(request.POST.get('year') or year)
+        month = int(request.POST.get('month') or month)
+    except ValueError:
+        return redirect('tmz_balances')
+    lock = request.POST.get('locked') == '1'
+    obj, _ = PeriodLock.objects.get_or_create(year=year, month=month)
+    obj.locked = lock
+    obj.save(update_fields=['locked'])
+    e = _e(request)
+    messages.success(request, 'Davr yopildi' if lock else 'Davr ochildi')
+    return redirect(f"{reverse('tmz_balances')}?year={year}&month={month}")
 
 
 # Aliases kept for old sidebar / tests

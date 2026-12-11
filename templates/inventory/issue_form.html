@@ -115,20 +115,51 @@
         <table class="data-table" id="issueLines">
           <thead>
             <tr>
-              <th>Mahsulot</th><th>Chiqim soni</th>
-              {% if kind == 'sale' %}<th>Ustama %</th>{% endif %}
+              <th>Mahsulot</th>
+              <th>O‘lchov</th>
+              <th>Ombordagi qoldiq</th>
+              <th>Chiqim soni*</th>
+              <th>Birlik tannarxi</th>
+              {% if kind == 'sale' %}
+              <th>Ustama %</th>
+              <th>Sotuv narxi</th>
+              <th>Yetkazib berish</th>
+              <th>QQS</th>
+              <th>Jami</th>
+              {% else %}
+              <th>Jami tannarx</th>
+              {% endif %}
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td><input name="line_product" list="productList" required></td>
-              <td><input name="line_qty" type="number" step="0.001" value="1" required></td>
-              {% if kind == 'sale' %}<td><input name="line_markup" type="number" step="0.01" value="25"></td>{% endif %}
+            <tr class="tmz-line">
+              <td><input class="js-prod" name="line_product" list="productList" required></td>
+              <td><span class="js-unit muted">—</span></td>
+              <td><span class="js-stock muted">—</span></td>
+              <td><input class="js-qty" name="line_qty" type="number" step="0.001" value="1" required></td>
+              <td><span class="js-cost muted">0</span></td>
+              {% if kind == 'sale' %}
+              <td><input class="js-markup" name="line_markup" type="number" step="0.01" value="25"></td>
+              <td><span class="js-sale">0</span></td>
+              <td><span class="js-delivery">0</span></td>
+              <td><span class="js-vat">0</span></td>
+              <td><strong class="js-total">0</strong></td>
+              {% else %}
+              <td><strong class="js-total">0</strong></td>
+              {% endif %}
             </tr>
           </tbody>
         </table>
       </div>
       <button type="button" class="btn btn-outline btn-sm" id="addIssueRow">{% icon 'plus' %}{{ e.add_row }}</button>
+      <div class="tmz-totals" id="issueTotals">
+        <div><span>Jami tannarx</span><strong id="totCost">0</strong></div>
+        {% if kind == 'sale' %}
+        <div><span>Jami QQS</span><strong id="totVat">0</strong></div>
+        <div class="accent"><span>Jami to‘lovga</span><strong id="totSale">0</strong></div>
+        <div class="good"><span>Yalpi foyda</span><strong id="totProfit">0</strong></div>
+        {% endif %}
+      </div>
     </section>
 
     <datalist id="productList">{% for p in products %}<option value="{{ p.name }}"></option>{% endfor %}</datalist>
@@ -141,6 +172,9 @@
   </form>
 </div>
 <script>
+const KIND = "{{ kind }}";
+const BALANCES = {{ balances_json|safe }};
+const PRODUCTS = {{ products_json|safe }};
 const poa=document.getElementById('poaCheck');
 const fields=document.getElementById('poaFields');
 const chip=document.getElementById('ehfChip');
@@ -148,9 +182,54 @@ poa?.addEventListener('change',()=>{
   fields.hidden=!poa.checked;
   if(chip) chip.querySelector('span').textContent=poa.checked?"{{ e.ehf_poa }}":"{{ e.ehf_draft }}";
 });
+function whId(){ return document.querySelector('select[name=warehouse]')?.value || ''; }
+function fmt(n){ return (Math.round(n*100)/100).toLocaleString('ru-RU'); }
+function recalcRow(tr){
+  const name = tr.querySelector('.js-prod')?.value?.trim();
+  const qty = parseFloat(tr.querySelector('.js-qty')?.value || 0);
+  const markup = parseFloat(tr.querySelector('.js-markup')?.value || 0);
+  const pmeta = PRODUCTS.find(p => p.name === name);
+  const bal = (BALANCES[name] || {})[whId()] || {qty:0, unit:0};
+  if (tr.querySelector('.js-unit')) tr.querySelector('.js-unit').textContent = pmeta?.unit || '—';
+  if (tr.querySelector('.js-stock')) tr.querySelector('.js-stock').textContent = bal.qty;
+  if (tr.querySelector('.js-cost')) tr.querySelector('.js-cost').textContent = fmt(bal.unit);
+  const cost = bal.unit * qty;
+  if (KIND === 'sale') {
+    const sale = bal.unit * (1 + markup/100);
+    const delivery = sale * qty;
+    const vat = delivery * ((pmeta?.vat || 12)/100);
+    const total = delivery + vat;
+    tr.querySelector('.js-sale').textContent = fmt(sale);
+    tr.querySelector('.js-delivery').textContent = fmt(delivery);
+    tr.querySelector('.js-vat').textContent = fmt(vat);
+    tr.querySelector('.js-total').textContent = fmt(total);
+    return {cost, vat, sale: total};
+  }
+  tr.querySelector('.js-total').textContent = fmt(cost);
+  return {cost, vat:0, sale:0};
+}
+function recalcAll(){
+  let cost=0, vat=0, sale=0;
+  document.querySelectorAll('#issueLines .tmz-line').forEach(tr=>{
+    const r = recalcRow(tr); cost+=r.cost; vat+=r.vat; sale+=r.sale;
+  });
+  const elCost=document.getElementById('totCost'); if(elCost) elCost.textContent=fmt(cost)+' so‘m';
+  const elVat=document.getElementById('totVat'); if(elVat) elVat.textContent=fmt(vat)+' so‘m';
+  const elSale=document.getElementById('totSale'); if(elSale) elSale.textContent=fmt(sale)+' so‘m';
+  const elProfit=document.getElementById('totProfit'); if(elProfit) elProfit.textContent=fmt(sale-vat-cost)+' so‘m';
+}
 document.getElementById('addIssueRow')?.addEventListener('click',()=>{
   const tb=document.querySelector('#issueLines tbody');
-  tb.appendChild(tb.rows[0].cloneNode(true));
+  const tr=tb.rows[0].cloneNode(true);
+  tr.querySelectorAll('input').forEach(i=>{ if(i.classList.contains('js-qty')) i.value='1'; else if(i.classList.contains('js-markup')) i.value='25'; else i.value=''; });
+  tb.appendChild(tr); bindLines(); recalcAll();
 });
+function bindLines(){
+  document.querySelectorAll('#issueLines input, select[name=warehouse]').forEach(el=>{
+    el.removeEventListener('input', recalcAll); el.removeEventListener('change', recalcAll);
+    el.addEventListener('input', recalcAll); el.addEventListener('change', recalcAll);
+  });
+}
+bindLines(); recalcAll();
 </script>
 {% endblock %}

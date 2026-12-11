@@ -21,4 +21,11 @@ urlpatterns = [
     path('stocktakes/new/', views.tmz_stocktake_create, name='tmz_stocktake_create'),
     path('movements/', views.tmz_movements, name='tmz_movements'),
     path('inventory-check/', views.tmz_stocktakes, name='tmz_inventory'),
+    path('excel/template/<str:kind>/', views.tmz_excel_template, name='tmz_excel_template'),
+    path('excel/export/<str:kind>/', views.tmz_excel_export, name='tmz_excel_export'),
+    path('excel/import/<str:kind>/', views.tmz_excel_import, name='tmz_excel_import'),
+    path('pdf/transfer/<int:pk>/', views.tmz_pdf_transfer, name='tmz_pdf_transfer'),
+    path('pdf/issue/<int:pk>/', views.tmz_pdf_issue, name='tmz_pdf_issue'),
+    path('pdf/stocktake/<int:pk>/', views.tmz_pdf_stocktake, name='tmz_pdf_stocktake'),
+    path('period-lock/', views.tmz_period_lock, name='tmz_period_lock'),
 ]

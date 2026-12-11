@@ -8,7 +8,7 @@
     <h2>{{ e.tab_bal }}</h2>
     <div class="tmz-actions">
       <a class="btn btn-outline btn-sm" href="{% url 'tmz_opening' %}?{{ period_q }}">{% icon 'plus' %}{{ e.add_opening }}</a>
-      <button type="button" class="btn btn-outline btn-sm tmz-excel" disabled>{% icon 'file-spreadsheet' %}{{ e.excel_export }}</button>
+      <a class="btn btn-outline btn-sm tmz-excel" href="{% url 'tmz_excel_export' 'balances' %}?{{ period_q }}{% if wh_id %}&warehouse={{ wh_id }}{% endif %}">{% icon 'file-spreadsheet' %}{{ e.excel_export }}</a>
     </div>
   </div>
 

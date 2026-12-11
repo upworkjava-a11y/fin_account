@@ -30,6 +30,7 @@
             <td class="neg">−{{ r.doc.shortage_total }}</td>
             <td><span class="badge {{ r.badge.tone }}">{{ r.badge.label }}</span></td>
             <td class="tmz-row-actions">
+              {% if r.doc.status == 'confirmed' %}<a class="icon-btn" href="{% url 'tmz_pdf_stocktake' r.doc.id %}" title="PDF">{% icon 'file-text' %}</a>{% endif %}
               <span class="icon-btn">{% icon 'eye' %}</span>
               {% if r.doc.status != 'confirmed' %}<span class="icon-btn">{% icon 'pencil' %}</span>{% endif %}
               {% if r.doc.status == 'draft' %}<span class="icon-btn danger">{% icon 'trash-2' %}</span>{% endif %}

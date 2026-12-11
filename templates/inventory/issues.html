@@ -6,8 +6,8 @@
   <div class="tmz-toolbar">
     <h2>{{ e.tab_out }}</h2>
     <div class="tmz-actions">
+      <a class="btn btn-outline btn-sm tmz-excel" href="{% url 'tmz_excel_export' 'issues' %}?{{ period_q }}">{% icon 'file-spreadsheet' %}{{ e.excel_export_full }}</a>
       <a class="btn btn-primary btn-sm" href="{% url 'tmz_issue_create' %}?{{ period_q }}&kind=sale">{% icon 'plus' %}{{ e.add_issue }}</a>
-      <button type="button" class="btn btn-outline btn-sm tmz-excel" disabled>{% icon 'file-spreadsheet' %}{{ e.excel_export_full }}</button>
     </div>
   </div>
   <div class="tmz-kind-links">
@@ -52,6 +52,7 @@
             <td>{% if r.doc.total_sale %}{{ r.doc.total_sale }}{% else %}{{ r.doc.total_cost }}{% endif %} {{ e.som }}</td>
             <td><span class="badge {{ r.badge.tone }}">{{ r.badge.label }}</span></td>
             <td class="tmz-row-actions">
+              <a class="icon-btn" href="{% url 'tmz_pdf_issue' r.doc.id %}" title="PDF">{% icon 'file-text' %}</a>
               <span class="icon-btn">{% icon 'eye' %}</span>
               <span class="icon-btn">{% icon 'pencil' %}</span>
               <span class="icon-btn danger">{% icon 'trash-2' %}</span>

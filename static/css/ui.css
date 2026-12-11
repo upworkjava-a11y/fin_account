@@ -882,9 +882,17 @@ input[type=date]::-webkit-calendar-picker-indicator:hover { opacity: 0.9; }
 .tmz-head-title { display: flex; align-items: center; gap: var(--sp-3); }
 .tmz-head-title .page-sub { margin: 0; }
 .tmz-cube { width: 48px; height: 48px; border-radius: var(--r-lg); display: grid; place-items: center; background: var(--fa-primary-50); color: var(--fa-primary-600); }
+.tmz-global-wrap { display: flex; align-items: flex-end; gap: var(--sp-3); flex-wrap: wrap; }
 .tmz-global { display: flex; gap: var(--sp-3); flex-wrap: wrap; }
 .tmz-global label { display: grid; gap: 4px; font-size: 12px; color: var(--fa-gray-500); }
 .tmz-global select { min-width: 160px; }
+.tmz-lock-form { display: inline-flex; align-items: center; gap: 8px; }
+.tmz-inline-form { display: inline; }
+.tmz-totals { display: flex; gap: var(--sp-5); flex-wrap: wrap; margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-4); background: var(--fa-gray-50); border-radius: var(--r-md); }
+.tmz-totals > div { display: grid; gap: 2px; font-size: 12px; color: var(--fa-gray-500); }
+.tmz-totals strong { font-size: 16px; color: var(--fa-gray-900); font-variant-numeric: tabular-nums; }
+.tmz-totals .accent strong { color: var(--fa-primary-700); }
+.tmz-totals .good strong { color: var(--fa-success-text); }
 
 .tmz-months { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: var(--sp-3); }
 .tmz-month { padding: 8px 12px; border-radius: var(--r-md); background: var(--fa-primary-50); color: var(--fa-primary-700); font-size: 13px; font-weight: 500; text-decoration: none; }

@@ -6,8 +6,14 @@
   <div class="tmz-toolbar">
     <h2>{{ e.tab_in }}</h2>
     <div class="tmz-actions">
+      <a class="btn btn-outline btn-sm" href="{% url 'tmz_excel_template' 'receipts' %}">{% icon 'download' %}{{ e.excel_tpl }}</a>
+      <form class="tmz-inline-form" method="post" action="{% url 'tmz_excel_import' 'receipts' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% if tmz_activity %}<input type="hidden" name="activity" value="{{ tmz_activity }}">{% endif %}
+        <label class="btn btn-outline btn-sm">{% icon 'upload' %}{{ e.excel_import }}<input type="file" name="file" accept=".xlsx" hidden onchange="this.form.submit()"></label>
+      </form>
+      <a class="btn btn-outline btn-sm tmz-excel" href="{% url 'tmz_excel_export' 'receipts' %}?{{ period_q }}">{% icon 'file-spreadsheet' %}{{ e.excel_export_full }}</a>
       <a class="btn btn-primary btn-sm" href="{% url 'tmz_receipt_create' %}?{{ period_q }}">{% icon 'plus' %}{{ e.add_receipt }}</a>
-      <button type="button" class="btn btn-outline btn-sm tmz-excel" disabled>{% icon 'file-spreadsheet' %}{{ e.excel_export_full }}</button>
     </div>
   </div>
   <form class="tmz-filters" method="get">
