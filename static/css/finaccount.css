@@ -437,7 +437,10 @@ button, input, select { font: inherit; }
   border: 1px solid var(--fa-border);
   border-radius: 10px;
   padding: 0.7rem 0.85rem;
-  background: #fff;
+  background-color: #fff;
+}
+.form-group select {
+  padding-right: 2.1rem;
 }
 .form-group input:disabled { background: var(--fa-gray-50); color: var(--fa-muted); }
 .pw-rules { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 0.25rem; }
@@ -1036,6 +1039,7 @@ button, input, select { font: inherit; }
 .hr-file-name { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fa-gray-600); font-size: 0.75rem; }
 .hr-roster-filters { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
 .hr-roster-filters input, .hr-roster-filters select { min-height: 2.2rem; border: 1px solid var(--fa-border); border-radius: 10px; padding: 0 0.6rem; }
+.hr-roster-filters select { padding-right: 1.8rem; }
 .hr-panel-head {
   display: flex;
   justify-content: space-between;
@@ -1427,10 +1431,11 @@ label.hr-radio {
   border: 1px solid var(--fa-border);
   border-radius: 10px;
   padding: 0.55rem 0.75rem;
-  background: #fff;
+  background-color: #fff;
   font: inherit;
   color: inherit;
 }
+.ec-card select { padding-right: 2rem; }
 .ec-row select, .ec-row input:not([type=radio]):not([type=checkbox]) { min-width: 0; width: 100%; }
 .ec-numline { display: flex; align-items: center; justify-content: center; gap: 0.4rem; margin: 0.25rem 0 1.1rem; font-weight: 800; color: var(--fa-navy); text-transform: uppercase; }
 .ec-numline input { width: 7rem; text-align: center; text-transform: none; }
@@ -1501,9 +1506,24 @@ label.hr-radio {
 .payroll-panel-head h2 { margin: 0; color: var(--fa-navy); font-size: 1.15rem; }
 .payroll-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
 .payroll-filters input[type=search] { min-width: 220px; }
-.payroll-table input.cell-manual, .payroll-table select.cell-manual {
+.payroll-table input.cell-manual {
   width: 100%; min-width: 4.5rem; border: 1px solid var(--fa-primary-200); border-radius: 6px; padding: 0.25rem 0.4rem; background: #fff;
 }
+.payroll-table select.cell-manual {
+  width: 100%; min-width: 4.5rem; border: 1px solid var(--fa-primary-200); border-radius: 6px;
+  padding: 0.25rem 1.55rem 0.25rem 0.4rem;
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236f7b8f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.35rem center;
+  background-size: 14px;
+}
+.payroll-table select.cell-manual { min-width: 6.4rem; }
+.payroll-table select.cell-manual.w-md { min-width: 8.8rem; }
+.payroll-table select.cell-manual.w-lg { min-width: 13rem; }
+.payroll-table select[data-work-type] { min-width: 8.4rem; }
+.payroll-table select[data-week-select] { min-width: 6.2rem; }
 .cell-auto { background: var(--fa-primary-50); }
 .col-pay { background: #e6fffb !important; font-weight: 700; }
 .payroll-footer {
@@ -1541,17 +1561,20 @@ label.hr-radio {
 /* Windows-style month calendar (HR payroll) */
 .win-cal-layout {
   display: grid;
-  grid-template-columns: minmax(280px, 420px) 1fr;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
   gap: 1.5rem;
   align-items: start;
 }
+.win-cal-layout > * { min-width: 0; }
 .win-cal {
   background: #fff;
   border: 1px solid var(--fa-border);
   border-radius: 12px;
   padding: 0.85rem 1rem 1rem;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  max-width: 100%;
 }
+.win-cal-stats { min-width: 0; }
 .win-cal-head {
   display: flex;
   align-items: center;
@@ -1656,8 +1679,8 @@ label.hr-radio {
 .lg-today { background: #fff; box-shadow: inset 0 0 0 2px var(--fa-primary); }
 .win-cal-stats h3 { margin: 0 0 0.75rem; color: var(--fa-navy); }
 .win-cal-stats .btn { margin-top: 0.75rem; }
-@media (max-width: 900px) {
-  .win-cal-layout { grid-template-columns: 1fr; }
+@media (max-width: 1100px) {
+  .win-cal-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 .sick-pdf-cell { min-width: 11rem; }

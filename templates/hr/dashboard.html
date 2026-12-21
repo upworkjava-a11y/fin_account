@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}HR dashboard — {{ t.brand }}{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/payroll.css' %}?v=hr6c">
+<link rel="stylesheet" href="{% static 'css/payroll.css' %}?v=hr6e">
 <script src="{% static 'js/payroll.js' %}?v=hr6c" defer></script>
 <h1 class="page-title">{{ t.mod_hr }}</h1>
 <p class="page-sub">{{ t.hr_module_sub }}</p>
@@ -15,7 +15,8 @@
   #dashBody .dash-scope .fa-icon { flex: none; }
   #dashBody .dash-card h3 .fa-icon, #dashBody .dash-kpi .fa-icon, #dashBody .dash-card h4 .fa-icon { width: 1.15rem; height: 1.15rem; flex: none; }
   #dashBody svg.dash-svg { width: 100%; height: auto; display: block; }
-  #dashBody .dash-filters select, #dashBody .dash-filters input[type="search"] { min-height: 2.2rem; border: 1px solid var(--fa-border); border-radius: 10px; padding: 0 0.6rem; background: #fff; }
+  #dashBody .dash-filters select, #dashBody .dash-filters input[type="search"] { min-height: 2.2rem; border: 1px solid var(--fa-border); border-radius: 10px; padding: 0 0.6rem; background-color: #fff; }
+  #dashBody .dash-filters select { padding-right: 1.8rem; }
   #dashBody .dash-filters .dash-export { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4rem; }
   #dashBody .dash-check { font-weight: 500; }
   #dashBody .dash-info { display: flex; align-items: center; gap: 0.5rem; }

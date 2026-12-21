@@ -135,14 +135,17 @@
   </form>
 </section>
 <style>
-  .payroll-calendar .cal-stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+  .payroll-calendar .cal-stat-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+  .payroll-calendar .cal-stat-box { min-width: 0; }
   .payroll-calendar .cal-stat-box h3 { margin: 0 0 0.4rem; text-align: center; color: var(--fa-navy); font-size: 0.95rem; }
-  .payroll-calendar .cal-stat-table th, .payroll-calendar .cal-stat-table td { text-align: center; font-size: 0.8rem; }
+  .payroll-calendar .cal-stat-table { width: 100%; table-layout: fixed; }
+  .payroll-calendar .cal-stat-table th, .payroll-calendar .cal-stat-table td { text-align: center; font-size: 0.8rem; padding: 8px 6px; }
+  .payroll-calendar .cal-stat-table th { white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
   .payroll-calendar .cal-legal { margin-top: 0.4rem; display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; font-size: 0.78rem; color: var(--fa-gray-600); }
   .payroll-calendar .cal-chip { display: inline-block; min-width: 1.6rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: var(--fa-gray-100); border: 1px solid var(--fa-gray-200); text-align: center; cursor: default; pointer-events: none; }
   .payroll-calendar .cal-nowork { margin-top: 1rem; padding-top: 0.8rem; border-top: 1px solid var(--fa-gray-200); }
   .payroll-calendar .cal-nowork-label { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--fa-navy); }
-  @media (max-width: 900px) { .payroll-calendar .cal-stat-grid { grid-template-columns: 1fr; } }
+  @media (min-width: 1500px) { .payroll-calendar .cal-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 <script>
 (function () {
