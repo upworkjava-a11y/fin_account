@@ -165,7 +165,8 @@
   <div class="hr-panel-head">
     <h3>Hujjatlar</h3>
   </div>
-  <table class="data-table">
+  <div class="hr-table-scroll">
+  <table class="data-table hr-docs-table">
     <thead><tr><th>№</th><th>Hujjat nomi</th><th>Sana</th><th>Holati</th><th>Amallar</th></tr></thead>
     <tbody>
       {% for doc in docs %}
@@ -178,7 +179,21 @@
           {% if doc.is_generated %}
             <a class="btn btn-outline btn-sm" href="{% url 'hr_document_view' doc.id %}" title="Ko‘rish">{% icon 'eye' %}</a>
           {% endif %}
-          <a class="btn btn-outline btn-sm" href="{% url 'hr_document_download' doc.id %}" title="Yuklab olish">{% icon 'download' %}</a>
+          <a class="btn btn-outline btn-sm" href="{% url 'hr_document_download' doc.id %}" title="PDF yuklab olish">{% icon 'download' %}PDF</a>
+          {% if doc.file and doc.is_generated %}
+            <a class="btn btn-outline btn-sm" href="{% url 'hr_document_download' doc.id %}?signed=1" title="Imzolangan nusxa">Imzolangan nusxa</a>
+          {% endif %}
+          {% if doc.is_generated and editable %}
+          <form method="post" action="{% url 'hr_document_signed' doc.id %}" enctype="multipart/form-data" class="hr-signed-upload">
+            {% csrf_token %}
+            <label class="hr-file-pick">
+              <input type="file" name="file" accept="application/pdf,.pdf" required>
+              <span class="btn btn-outline btn-sm">Fayl tanlash</span>
+            </label>
+            <span class="hr-file-name">PDF tanlanmagan</span>
+            <button class="btn btn-outline btn-sm" type="submit">Imzolangan nusxani yuklash</button>
+          </form>
+          {% endif %}
           {% if doc.kind == 'contract' and doc.status != 'Imzolangan' and editable %}
           <form method="post" action="{% url 'hr_document_sign' doc.id %}" onsubmit="return confirm('Xodim shartnomani imzolaganini tasdiqlaysizmi?');">
             {% csrf_token %}<button class="btn btn-outline btn-sm" type="submit" title="Imzolangan deb belgilash">{% icon 'file-check' %}Imzolandi</button>
@@ -196,6 +211,7 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
 
   <form method="post" enctype="multipart/form-data" class="emp-upload">
     {% csrf_token %}
@@ -284,6 +300,12 @@
   if (open && modal) open.addEventListener('click', () => { modal.hidden = false; });
   if (close && modal) close.addEventListener('click', () => { modal.hidden = true; });
   if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+  document.querySelectorAll('.hr-signed-upload input[type="file"]').forEach((input) => {
+    input.addEventListener('change', () => {
+      const name = input.closest('.hr-signed-upload').querySelector('.hr-file-name');
+      if (name) name.textContent = input.files[0] ? input.files[0].name : 'PDF tanlanmagan';
+    });
+  });
 })();
 </script>
 {% endblock %}

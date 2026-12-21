@@ -25,3 +25,12 @@ def guest_stop(request, redirect_to):
         return None
     messages.error(request, GUEST_BLOCK_TEXT)
     return redirect(redirect_to)
+
+
+def demo_seed(request):
+    """Create the demo company only for guest sessions; registered users and admins see real data only."""
+    if is_guest(request):
+        from .models import ensure_hr_seed
+
+        ensure_hr_seed()
+

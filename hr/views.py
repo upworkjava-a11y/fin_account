@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
 
-from .access import guest_stop
+from .access import demo_seed, guest_stop
 from .classifier import CLASSIFIER_TITLES
 from .contract_texts import COUNTRIES
 from .contracts import build_hire_order_blocks, contract_summary_blocks, org_profile
@@ -20,7 +20,20 @@ from .models import (
     HrOrder,
     LaborContract,
     Workplace,
-    ensure_hr_seed,
+)
+from .org import (
+    blocking_department,
+    close_department,
+    close_workplace,
+    dept_options,
+    dept_path,
+    name_taken,
+    next_prefixed_number,
+    number_taken,
+    open_departments,
+    open_workplaces,
+    person_conflict,
+    tree_active_count,
 )
 from .payroll import department_tree
 from .services import (
@@ -38,7 +51,7 @@ HIRE_SESSION_KEY = 'hr_hire'
 
 
 def _seed(request):
-    ensure_hr_seed()
+    demo_seed(request)
 
 
 def _hire_store(request, workplace_id, payload):
@@ -76,15 +89,15 @@ def _hire_clear(request, workplace_id):
 @require_safe
 def personnel_card(request):
     _seed(request)
-    departments = list(Department.objects.all())
+    departments = list(open_departments())
     dept_id = request.GET.get('dept')
     selected = None
     if dept_id:
-        selected = Department.objects.filter(pk=as_pk(dept_id)).first()
+        selected = open_departments().filter(pk=as_pk(dept_id)).first()
     if selected is None:
         with_seats = (
-            Department.objects.filter(workplaces__isnull=False)
-            .distinct()
+            open_departments()
+            .filter(pk__in=open_workplaces().values('department_id'))
             .order_by('sort_order', 'id')
             .first()
         )
@@ -96,7 +109,7 @@ def personnel_card(request):
     workplaces = Workplace.objects.none()
     if selected:
         workplaces = (
-            Workplace.objects.filter(department=selected)
+            open_workplaces().filter(department=selected)
             .prefetch_related('staff')
             .order_by('status', 'id')
         )
@@ -110,7 +123,7 @@ def personnel_card(request):
 
     if any([q_pinfl, q_first, q_last, q_middle, q_position, q_dept]):
         # The search covers all departments; the department filter only narrows it.
-        qs = Workplace.objects.select_related('department').prefetch_related('staff')
+        qs = open_workplaces().select_related('department').prefetch_related('staff')
         dept_pk = as_pk(q_dept)
         if dept_pk:
             qs = qs.filter(department_id=dept_pk)
@@ -130,24 +143,41 @@ def personnel_card(request):
             qs = qs.filter(staff__status=Employee.STATUS_ACTIVE, **person).distinct()
         workplaces = qs.order_by('department_id', 'id')
         if dept_pk:
-            selected = Department.objects.filter(pk=dept_pk).first() or selected
+            selected = open_departments().filter(pk=dept_pk).first() or selected
 
     # Dismissed cards live only in Arxiv kartochkalar (HR3 T5).
     dismissed = Employee.objects.none()
 
     positions = (
-        Workplace.objects.order_by('title_uz')
+        open_workplaces().order_by('title_uz')
         .values_list('title_uz', flat=True)
         .distinct()
     )
+
+    dept_tree = department_tree(departments)
+    selected_seats = selected_occupied = selected_vacant = 0
+    if selected:
+        for row in dept_tree:
+            if row['dept'].id == selected.id:
+                selected_seats = row['seats']
+                selected_occupied = row['occupied']
+                selected_vacant = row['vacant']
+                break
+        else:
+            selected_seats = selected.seat_count
+            selected_occupied = selected.employee_count
+            selected_vacant = selected.vacant_count
 
     return render(
         request,
         'hr/personnel_card.html',
         {
             'departments': departments,
-            'dept_tree': department_tree(departments),
+            'dept_tree': dept_tree,
             'selected_dept': selected,
+            'selected_seats': selected_seats,
+            'selected_occupied': selected_occupied,
+            'selected_vacant': selected_vacant,
             'workplaces': workplaces,
             'dismissed': dismissed,
             'positions': positions,
@@ -161,6 +191,7 @@ def personnel_card(request):
             },
             'hr_mode': 'cards',
             'format_date': format_date,
+            'search_open': bool(any([q_pinfl, q_first, q_last, q_middle, q_position, q_dept])),
         },
     )
 
@@ -173,7 +204,13 @@ def department_form(request, pk=None):
         messages.error(request, "Bu bo‘limni tahrirlash mumkin emas.")
         return redirect('hr_employees')
 
-    parents = Department.objects.all()
+    from core.i18n_labels import resolve_lang
+    lang = resolve_lang(request)
+    exclude = set()
+    if department:
+        from .org import descendant_ids
+        exclude = descendant_ids(department) | {department.id}
+    parents = dept_options(list(open_departments()), lang, exclude)
     errors = []
     if department and department.parent_id:
         parent_value = (
@@ -197,11 +234,17 @@ def department_form(request, pk=None):
             errors.append("Bo‘limning davlat tilidagi nomi majburiy.")
         if form['name_ru'] and not is_cyrillic_name(form['name_ru']):
             errors.append("Bo‘lim nomini rus tilida kiriting.")
-        parent = Department.objects.filter(is_none=True).first()
+        parent = open_departments().filter(is_none=True).first()
         if form['parent_id'] not in ('', 'none'):
-            chosen = Department.objects.filter(pk=as_pk(form['parent_id'])).first()
+            chosen = open_departments().filter(pk=as_pk(form['parent_id'])).first()
             if chosen and not chosen.is_none:
                 parent = chosen
+            elif not chosen:
+                errors.append("Bo‘linmani tanlang.")
+        if department and parent and (parent.id == department.id or parent.id in exclude):
+            errors.append("Bo‘limni o‘zining ichiga yoki quyi bo‘limiga joylab bo‘lmaydi.")
+        if form['name_uz'] and name_taken(parent, form['name_uz'], department.pk if department else None):
+            errors.append("Shu bo‘linma ichida bunday nomli bo‘lim allaqachon bor.")
         if not errors:
             if department:
                 department.parent = parent
@@ -225,6 +268,7 @@ def department_form(request, pk=None):
         {
             'department': department,
             'parents': parents,
+            'parent_options': parents,
             'form': form,
             'errors': errors,
             'hr_mode': 'cards',
@@ -234,24 +278,25 @@ def department_form(request, pk=None):
 
 @require_http_methods(['POST'])
 def department_close(request, pk):
-    """Close/delete a department only when empty (HR3 T2)."""
-    department = get_object_or_404(Department, pk=pk)
+    """Close a department when it and its descendants have no active employees."""
+    blocked = guest_stop(request, reverse('hr_employees'))
+    if blocked:
+        return blocked
+    department = get_object_or_404(open_departments(), pk=pk)
     if department.is_none:
-        if department.children.exists():
-            messages.error(request, "Bolimlar soni to‘liq nol bo‘lsagina bo‘linmani yopish mumkin.")
-            return redirect('hr_employees')
         messages.error(request, "Asosiy “Bo‘linma mavjud emas” yozuvini o‘chirib bo‘lmaydi.")
         return redirect('hr_employees')
-    if department.employee_count:
-        messages.error(request, "Bo‘limda ishchilar to‘liq nol bo‘lsagina yopish mumkin.")
-        return redirect(f"{reverse('hr_employees')}?dept={department.pk}")
-    if department.children.exists():
-        messages.error(request, "Avval ichki bo‘limlarni yoping.")
+    blocker = blocking_department(department)
+    if blocker:
+        messages.error(
+            request,
+            f"«{blocker.name_uz}» bo‘limida {blocker.employee_count} ta xodim bor. Avval xodimlarni ishdan bo‘shating.",
+        )
         return redirect(f"{reverse('hr_employees')}?dept={department.pk}")
     parent_id = department.parent_id
-    department.delete()
-    messages.success(request, "Bo‘lim yopildi.")
-    if parent_id:
+    seats, children = close_department(department)
+    messages.success(request, f"Bo‘lim yopildi. {seats} ta vakant ish o‘rni, {children} ta ichki bo‘lim.")
+    if parent_id and open_departments().filter(pk=parent_id).exists():
         return redirect(f"{reverse('hr_employees')}?dept={parent_id}")
     return redirect('hr_employees')
 
@@ -259,7 +304,8 @@ def department_close(request, pk):
 @require_http_methods(['GET', 'POST'])
 def workplace_create(request):
     _seed(request)
-    departments = Department.objects.all()
+    from core.i18n_labels import resolve_lang
+    departments = dept_options(list(open_departments()), resolve_lang(request))
     dept_id = request.GET.get('dept') or request.POST.get('department_id')
     errors = []
     form = {
@@ -283,7 +329,7 @@ def workplace_create(request):
         form['salary_staff'] = request.POST.get('salary_staff') == 'on'
         form['count'] = request.POST.get('count') or '1'
 
-        dept = Department.objects.filter(pk=as_pk(form['department_id'])).first()
+        dept = open_departments().filter(pk=as_pk(form['department_id'])).first()
         if not dept:
             errors.append("Bo‘linmani tanlang.")
         if not form['classifier_title']:
@@ -359,7 +405,8 @@ def workplace_edit(request, workplace_id):
         messages.error(request, "Band ish o‘rnini shu yerdan tahrirlash mumkin emas.")
         return redirect(f"{reverse('hr_employees')}?dept={workplace.department_id}")
 
-    departments = Department.objects.all()
+    from core.i18n_labels import resolve_lang
+    departments = dept_options(list(open_departments()), resolve_lang(request))
     whole, frac = _stavka_parts(workplace.stavka)
     errors = []
     form = {
@@ -382,7 +429,7 @@ def workplace_edit(request, workplace_id):
         form['salary_amount'] = request.POST.get('salary_amount') or ''
         form['salary_staff'] = request.POST.get('salary_staff') == 'on'
 
-        dept = Department.objects.filter(pk=as_pk(form['department_id'])).first()
+        dept = open_departments().filter(pk=as_pk(form['department_id'])).first()
         if not dept:
             errors.append("Bo‘linmani tanlang.")
         if not form['classifier_title']:
@@ -409,6 +456,8 @@ def workplace_edit(request, workplace_id):
             workplace.salary_amount = None if form['salary_staff'] else salary_amount
             workplace.save()
             messages.success(request, "Ish o‘rni yangilandi.")
+            if HireDraft.objects.filter(workplace=workplace).exists():
+                messages.info(request, "Ish o‘rni ma’lumotlari yangilandi. Keyingi shartnoma qadamida yangi lavozim va stavka ko‘rinadi.")
             return redirect(f"{reverse('hr_employees')}?dept={dept.pk}")
 
     return render(
@@ -454,6 +503,8 @@ def hire_start(request, workplace_id):
     }
     errors = []
     foreign_blocked = False
+    restore_note = stored.get('restore_note', '')
+    conflict_card = ''
 
     if request.method == 'POST':
         for key in form:
@@ -475,10 +526,28 @@ def hire_start(request, workplace_id):
             errors.extend(validate_uz_personal(form))
         if form['hire_mode'] not in (LaborContract.MODE_PAPER, LaborContract.MODE_ELECTRONIC):
             errors.append('Rasmiylashtirish usulini tanlang.')
+        restore_note = ''
+        if not errors:
+            hit = person_conflict(form['pinfl'], form['passport_series'], form['passport_number'])
+            if hit['kind'] == 'conflict':
+                errors.append('JShShIR va pasport turli xodimlarga tegishli. Ma’lumotlarni tekshiring.')
+            elif hit['kind'] == 'active':
+                emp = hit['employee']
+                errors.append(
+                    f"Bu xodim allaqachon korxona xodimi: {emp.full_name}, "
+                    f"{emp.workplace.department.name_uz}, {emp.workplace.title_uz}."
+                )
+                conflict_card = reverse('hr_employee_card', args=[emp.pk])
+            elif hit['kind'] == 'dismissed':
+                restore_note = (
+                    f"Bu shaxs arxivda bor: {hit['employee'].full_name}. "
+                    "Saqlanganda eski kartochka tiklanadi, oldingi shartnoma va buyruqlar saqlanadi."
+                )
 
         if not errors:
             payload = dict(form)
             payload['privacy_accepted'] = False
+            payload['restore_note'] = restore_note
             _hire_store(request, workplace_id, payload)
             if form['hire_mode'] == LaborContract.MODE_ELECTRONIC:
                 return redirect('hr_hire_eform', workplace_id=workplace_id)
@@ -492,6 +561,8 @@ def hire_start(request, workplace_id):
             'form': form,
             'errors': errors,
             'foreign_blocked': foreign_blocked,
+            'restore_note': restore_note,
+            'conflict_card': conflict_card,
             'foreign_choices': Employee.FOREIGN_CHOICES,
         'countries': COUNTRIES,
             'hr_mode': 'cards',
@@ -514,15 +585,16 @@ def hire_contract(request, workplace_id):
     show_privacy = not stored.get('privacy_accepted')
     errors = []
     today = date.today().strftime('%d.%m.%Y')
+    suggested = next_prefixed_number('E-')
     form = {
-        'contract_number': '1',
+        'contract_number': suggested,
         'contract_date': today,
         'end_date': '',
         'indefinite': True,
         'contract_type': LaborContract.TYPE_MAIN,
         'start_date': today,
         'stavka': f'{workplace.stavka:.2f}',
-        'order_number': '',
+        'order_number': suggested,
         'order_date': today,
     }
 
@@ -566,6 +638,8 @@ def hire_contract(request, workplace_id):
             errors.append('Stavka noto‘g‘ri.')
         if not form['order_number']:
             errors.append('Buyruq raqami majburiy.')
+        if number_taken(form['contract_number']) or number_taken(form['order_number']):
+            errors.append('Bu shartnoma yoki buyruq raqami allaqachon ishlatilgan.')
         if not order_date:
             errors.append('Buyruq sanasi noto‘g‘ri.')
         if contract_date and order_date and order_date < contract_date:
@@ -575,7 +649,12 @@ def hire_contract(request, workplace_id):
             blocked = guest_stop(request, reverse('hr_hire_contract', args=[workplace_id]))
             if blocked:
                 return blocked
-            employee = create_employee_from_stored(workplace, stored, start_date)
+            try:
+                employee = create_employee_from_stored(workplace, stored, start_date)
+            except ValueError as exc:
+                errors.append(str(exc))
+                employee = None
+        if not errors and employee:
             contract = LaborContract.objects.create(
                 workplace=workplace,
                 employee=employee,
@@ -636,7 +715,7 @@ def hire_contract(request, workplace_id):
             )
             _hire_clear(request, workplace_id)
             messages.success(request, 'Xodim rasmiylashtirildi. Shartnoma va buyruq xodim hujjatlariga saqlandi.')
-            return redirect(f"{reverse('hr_employees')}?dept={workplace.department_id}")
+            return redirect(reverse('hr_employee_card', args=[employee.pk]) + '?tab=docs')
 
     candidate = f"{stored.get('last_name', '')} {stored.get('first_name', '')} {stored.get('middle_name', '')}".strip()
     return render(
@@ -649,6 +728,7 @@ def hire_contract(request, workplace_id):
             'form': form,
             'errors': errors,
             'show_privacy_modal': show_privacy,
+            'restore_note': stored.get('restore_note', ''),
             'hr_mode': 'cards',
         },
     )
@@ -676,13 +756,19 @@ def workplace_detail(request, workplace_id):
 
 @require_http_methods(['POST'])
 def workplace_delete(request, workplace_id):
+    blocked = guest_stop(request, reverse('hr_employees'))
+    if blocked:
+        return blocked
     workplace = get_object_or_404(Workplace, pk=workplace_id)
     dept_id = workplace.department_id
     if workplace.status == Workplace.STATUS_OCCUPIED:
-        messages.error(request, "Band ish o‘rnini o‘chirish mumkin emas.")
+        messages.error(request, "Band ish o‘rnini o‘chirish mumkin emas. Avval xodimni ishdan bo‘shating.")
     else:
-        workplace.delete()
-        messages.success(request, "Ish o‘rni o‘chirildi.")
+        result = close_workplace(workplace)
+        if result == 'closed':
+            messages.success(request, "Ish o‘rni yopildi. Oldingi kartochka va hujjatlar saqlanib qoldi.")
+        else:
+            messages.success(request, "Ish o‘rni o‘chirildi.")
     return redirect(f"{reverse('hr_employees')}?dept={dept_id}")
 
 
@@ -717,6 +803,80 @@ def orders_archive(request):
         for o in HrOrder.objects.all()
     ]
     return render(request, 'hr/orders.html', {'orders': orders, 'hr_mode': 'orders'})
+
+
+@require_safe
+def hire_check(request, workplace_id):
+    """Blur check on hire step 1: active person blocks, dismissed person can be restored."""
+    from django.http import JsonResponse
+
+    get_object_or_404(Workplace, pk=workplace_id)
+    hit = person_conflict(
+        request.GET.get('pinfl') or '',
+        request.GET.get('series') or '',
+        request.GET.get('number') or '',
+    )
+    emp = hit.get('employee')
+    payload = {'kind': hit['kind']}
+    if emp:
+        payload.update({
+            'name': emp.full_name,
+            'department': emp.workplace.department.name_uz,
+            'position': emp.workplace.title_uz,
+            'card': reverse('hr_employee_card', args=[emp.pk]),
+            'last_name': emp.last_name,
+            'first_name': emp.first_name,
+            'middle_name': emp.middle_name,
+            'birth_date': emp.birth_date.strftime('%d.%m.%Y') if emp.birth_date else '',
+            'gender': emp.gender,
+            'pinfl': emp.pinfl,
+            'passport_series': emp.passport_series,
+            'passport_number': emp.passport_number,
+            'phone': emp.phone,
+            'address': emp.address,
+        })
+    return JsonResponse(payload)
+
+
+@require_safe
+def hire_order_pdf(request, workplace_id):
+    """Preview PDF of the automatic paper hire order, before the employee is saved."""
+    from types import SimpleNamespace
+
+    from django.http import HttpResponse
+
+    workplace = get_object_or_404(Workplace.objects.select_related('department'), pk=workplace_id)
+    stored = _hire_get(request, workplace_id)
+    if not stored:
+        return redirect('hr_hire', workplace_id=workplace_id)
+    number = (request.GET.get('number') or next_prefixed_number('E-')).strip()
+    order_date = (request.GET.get('date') or date.today().strftime('%d.%m.%Y')).strip()
+    contract_number = (request.GET.get('contract') or number).strip()
+    person = SimpleNamespace(
+        full_name=' '.join(
+            p for p in [stored.get('last_name'), stored.get('first_name'), stored.get('middle_name')] if p
+        ),
+        pinfl=stored.get('pinfl') or '',
+    )
+    blocks = build_hire_order_blocks(
+        org=org_profile(),
+        number=number,
+        order_date=order_date,
+        city='Toshkent shahri',
+        employee=person,
+        workplace=workplace,
+        contract_number=contract_number,
+        contract_date=order_date,
+        start_date=order_date,
+        stavka=f'{workplace.stavka:.2f}',
+        salary_text=salary_text(workplace),
+        basis=f'mehnat shartnomasi № {contract_number}',
+    )
+    from .pdfgen import render_pdf
+    pdf = render_pdf(f'Buyruq {number}', blocks, footer='FinAccount.uz — ishga qabul qilish buyrug‘i')
+    resp = HttpResponse(pdf, content_type='application/pdf')
+    resp['Content-Disposition'] = f'attachment; filename="buyruq_{number}.pdf"'
+    return resp
 
 
 def hire_lookup(request, workplace_id):
@@ -755,6 +915,82 @@ def hire_lookup(request, workplace_id):
         'pinfl': person.pinfl,
         'country': person.country,
     })
+
+
+@require_safe
+def employee_roster(request):
+    """All active employees, vacancies excluded, with Excel export."""
+    _seed(request)
+    from core.i18n_labels import resolve_lang
+    lang = resolve_lang(request)
+    qs = (
+        Employee.objects.filter(status=Employee.STATUS_ACTIVE, workplace__closed_at__isnull=True)
+        .select_related('workplace', 'workplace__department')
+        .order_by('last_name', 'first_name', 'id')
+    )
+    q = (request.GET.get('q') or '').strip()
+    dept_id = as_pk(request.GET.get('dept') or '')
+    if q:
+        qs = qs.filter(
+            Q(last_name__icontains=q) | Q(first_name__icontains=q) | Q(middle_name__icontains=q) | Q(pinfl__icontains=q)
+        )
+    if dept_id:
+        qs = qs.filter(workplace__department_id=dept_id)
+    rows = list(qs)
+    for emp in rows:
+        emp.dept_label = dept_path(emp.workplace.department, lang)
+    if request.GET.get('export') == '1':
+        return _roster_excel(rows, lang)
+    from django.core.paginator import Paginator
+    paginator = Paginator(rows, 25)
+    page = paginator.get_page(request.GET.get('page') or 1)
+    return render(
+        request,
+        'hr/employee_roster.html',
+        {
+            'rows': page.object_list,
+            'page': page,
+            'total': paginator.count,
+            'q': q,
+            'dept_id': dept_id or '',
+            'departments': dept_options(list(open_departments()), lang),
+            'hr_mode': 'cards',
+            'lang': lang,
+            'dept_path': dept_path,
+        },
+    )
+
+
+def _roster_excel(rows, lang):
+    from io import BytesIO
+
+    from django.http import HttpResponse
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Xodimlar'
+    ws.append(['№', 'F.I.Sh.', 'JShShIR', 'Bo‘lim', 'Lavozim', 'Stavka', 'Oklad', 'Ishga qabul sanasi', 'Telefon'])
+    for i, emp in enumerate(rows, 1):
+        ws.append([
+            i,
+            emp.full_name,
+            emp.pinfl,
+            dept_path(emp.workplace.department, lang),
+            emp.workplace.title_uz,
+            f'{emp.workplace.stavka:.2f}',
+            emp.workplace.salary_display,
+            emp.hired_at.strftime('%d.%m.%Y') if emp.hired_at else '',
+            emp.phone,
+        ])
+    buf = BytesIO()
+    wb.save(buf)
+    resp = HttpResponse(
+        buf.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    resp['Content-Disposition'] = 'attachment; filename="xodimlar.xlsx"'
+    return resp
 
 
 @require_http_methods(['POST'])

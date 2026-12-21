@@ -1,41 +1,55 @@
-{% with title=title|default:"" %}
+{% comment %}
+Title row + Excel buttons + search/filter.
+Usage: {% include 'hr/payroll/_table_head.html' with title="Tabel" %}
+Optional: with no_excel=1 (Kalendar), with no_template=1 (summary), with show_export=1 (summary, JShDS).
+{% endcomment %}
 <div class="payroll-panel-head">
-  <h2>{{ title }} — {{ month_name }} {{ year }}</h2>
+  <h2><span>{{ title }}</span> <span class="pill-month"><span>{{ month_name }}</span> <span>{{ year }}</span></span></h2>
+  {% if not no_excel %}
   <div class="payroll-excel-actions">
     <form method="post" class="inline-form">{% csrf_token %}
       <input type="hidden" name="year" value="{{ year }}">
       <input type="hidden" name="month" value="{{ month }}">
       <input type="hidden" name="section" value="{{ section }}">
-      <button class="btn btn-outline btn-sm" name="action" value="template" type="submit">Excel shablonni yuklash</button>
-      {% if section == 'jshds' %}
-        <button class="btn btn-outline btn-sm" name="action" value="export" type="submit">Excelga eksport</button>
+      {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+      {% if dept_id %}<input type="hidden" name="dept" value="{{ dept_id }}">{% endif %}
+      {% if not no_template %}
+        <button class="btn btn-outline btn-sm" name="action" value="template" type="submit">Excel shablonni yuklash</button>
+      {% endif %}
+      {% if show_export %}
+        <button class="btn btn-outline btn-sm" name="action" value="export" type="submit">Excelga eksport qilish</button>
       {% endif %}
     </form>
-    {% if section != 'jshds' %}
+    {% if not no_import and not locked %}
     <form method="post" enctype="multipart/form-data" class="inline-form payroll-import-form">{% csrf_token %}
       <input type="hidden" name="year" value="{{ year }}">
       <input type="hidden" name="month" value="{{ month }}">
       <input type="hidden" name="section" value="{{ section }}">
       <input type="hidden" name="action" value="import">
+      <label class="payroll-only-valid"><input type="checkbox" name="only_valid" value="1"> <span>Faqat to‘g‘ri qatorlarni import qilish</span></label>
       <label class="btn btn-outline btn-sm payroll-import-label">
-        Excel faylni import qilish
+        <span>Excel faylni import qilish</span>
         <input type="file" name="excel_file" accept=".xlsx,.xls" hidden onchange="this.form.submit()">
       </label>
     </form>
     {% endif %}
   </div>
+  {% endif %}
 </div>
+{% if not no_filters %}
 <form method="get" class="payroll-filters">
   <input type="hidden" name="year" value="{{ year }}">
   <input type="hidden" name="month" value="{{ month }}">
   <input type="hidden" name="section" value="{{ section }}">
-  <input type="search" name="q" value="{{ q }}" placeholder="Xodimni qidirish...">
-  <select name="dept">
-    <option value="">Bo‘lim: Barchasi</option>
-    {% for d in departments %}
-      <option value="{{ d.id }}" {% if dept_id == d.id %}selected{% endif %}>{{ d.name_uz }}</option>
-    {% endfor %}
-  </select>
+  <input type="search" name="q" value="{{ q }}" placeholder="Xodimni qidirish…">
+  <label class="payroll-dept-filter"><span>Bo‘lim:</span>
+    <select name="dept" onchange="this.form.submit()">
+      <option value="">Barchasi</option>
+      {% for d in departments %}
+        <option value="{{ d.id }}" {% if dept_id == d.id %}selected{% endif %}>{{ d.name_uz }}</option>
+      {% endfor %}
+    </select>
+  </label>
   <button class="btn btn-primary btn-sm" type="submit">Qidirish</button>
 </form>
-{% endwith %}
+{% endif %}

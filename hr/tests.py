@@ -50,6 +50,40 @@ class HrModuleTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Bo‘lim yaratish')
 
+    def test_seat_count_includes_vacant(self):
+        """1 occupied worker + 1 vacant seat → Ish o‘rinlari soni = 2, not 1 (HR4 A4)."""
+        root = Department.objects.filter(is_none=True).first()
+        dept = Department.objects.create(parent=root, name_uz='Sinov bo‘limi', name_ru='Тестовый')
+        filled = Workplace.objects.create(
+            department=dept, classifier_title='Buxgalter', title_uz='Buxgalter',
+            status=Workplace.STATUS_OCCUPIED, salary_amount=Decimal('3000000'),
+        )
+        Employee.objects.create(
+            workplace=filled, pinfl='31111111111111', last_name='Aliyev', first_name='Ali',
+            middle_name='Vali o‘g‘li', status=Employee.STATUS_ACTIVE, hired_at=date(2024, 1, 1),
+        )
+        Workplace.objects.create(
+            department=dept, classifier_title='Kassir', title_uz='Kassir',
+            status=Workplace.STATUS_VACANT, salary_amount=Decimal('2500000'),
+        )
+        self.assertEqual(dept.employee_count, 1)
+        self.assertEqual(dept.seat_count, 2)
+        self.assertEqual(dept.vacant_count, 1)
+
+        page = self.client.get(f"{reverse('hr_employees')}?dept={dept.id}")
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'Ish o‘rinlari soni')
+        self.assertContains(page, '— 2 ish o‘rni (1')
+        self.assertContains(page, '1 band')
+        self.assertContains(page, '1 vakant')
+        # badge next to the name uses the tree total (same as own for a leaf)
+        self.assertContains(page, f'data-dept-name="{dept.name_uz}"')
+        html = page.content.decode()
+        idx = html.find(f'data-dept-name="{dept.name_uz}"')
+        chunk = html[idx:idx + 700]
+        self.assertRegex(chunk, r'hr-dept-count[^>]*>\s*2\s*<')
+        self.assertIn('<strong>2</strong>', chunk)
+
     def test_create_department_rejects_latin_russian_name(self):
         response = self.client.post(
             reverse('hr_department_new'),
@@ -155,6 +189,8 @@ class HireFlowTests(TestCase):
             },
         )
         self.assertEqual(save.status_code, 302)
+        emp_card = Employee.objects.get(pinfl='35555555555551')
+        self.assertEqual(save.url, reverse('hr_employee_card', args=[emp_card.pk]) + '?tab=docs')
         self.seat.refresh_from_db()
         self.assertEqual(self.seat.status, Workplace.STATUS_OCCUPIED)
         emp = Employee.objects.get(pinfl='35555555555551')
@@ -319,7 +355,12 @@ class EContractWizardTests(TestCase):
             self.seat = seat
             self.client.post(
                 reverse('hr_hire', args=[seat.id]),
-                dict(UZ_PERSON, hire_mode='electronic', pinfl=f'3011122334455{form_type}'),
+                dict(
+                    UZ_PERSON,
+                    hire_mode='electronic',
+                    pinfl=f'3011122334455{form_type}',
+                    passport_number=f'700000{form_type}',
+                ),
             )
             self.run_wizard(form_type)
             preview = self.client.get(reverse('hr_econtract_preview', args=[seat.id]))
@@ -582,6 +623,13 @@ class Hr3PayrollAndArchiveTests(TestCase):
             self.assertEqual(resp.status_code, 200, section)
         archive = self.client.get(reverse('hr_payroll'), {'year': 'archive'})
         self.assertContains(archive, 'Arxivlangan hisob-kitoblar')
+        self.assertContains(archive, 'Arxivda fayl yo‘q')  # no real payroll data yet
+        from .models import PayrollRow
+
+        PayrollRow.objects.create(
+            year=2022, month=3, section='summary', employee=Employee.objects.first(), values={'paid': '1'}
+        )
+        archive = self.client.get(reverse('hr_payroll'), {'year': 'archive'})
         self.assertContains(archive, 'Yillik ZIPni yuklab olish')
 
     def test_department_tree_has_nested_children(self):

@@ -1,0 +1,14 @@
+{% comment %}
+Footer of every section table: "Jami: N ta xodim", legend, notes, Save button.
+Usage: {% include 'hr/payroll/_foot.html' with save=1 %}   (omit save=1 for read-only sections)
+{% endcomment %}
+<div class="payroll-footer">
+  <span class="payroll-count"><span>Jami:</span> <b>{{ total_count }}</b> <span>ta xodim</span></span>
+  <span class="payroll-legend">
+    <span class="legend-auto"></span><span>Avtomatik ma’lumotlar</span>
+    <span class="legend-manual"></span><span>Qo‘lda kiritiladigan maydonlar</span>
+  </span>
+  {% if save and not locked %}
+    <button class="btn btn-primary btn-sm" type="submit">Saqlash</button>
+  {% endif %}
+</div>

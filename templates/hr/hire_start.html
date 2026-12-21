@@ -16,6 +16,9 @@
   {% if errors %}
     <ul class="form-errors">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
   {% endif %}
+  {% if restore_note %}<p class="flash">{{ restore_note }}</p>{% endif %}
+  {% if conflict_card %}<p class="flash"><a href="{{ conflict_card }}">Xodim kartochkasini ochish</a></p>{% endif %}
+  <p class="flash" id="personCheck" hidden></p>
   <form method="post" id="hireForm" novalidate>
     {% csrf_token %}
     <h3 class="hr-section-title">1. {{ t.hr_citizenship }}</h3>
@@ -73,7 +76,7 @@
     <p class="hint" id="idCardHint" hidden>Fuqaroligi bo‘lmagan shaxs uchun pasport majburiy emas (ID karta bo‘lsa kiriting).</p>
     <div class="form-group">
       <label>{{ t.hr_pinfl }} *</label>
-      <input name="pinfl" value="{{ form.pinfl }}" maxlength="14" placeholder="14 xonali raqam">
+      <input name="pinfl" id="pinflInput" value="{{ form.pinfl }}" maxlength="14" placeholder="14 xonali raqam">
     </div>
     <div class="form-row-2">
       <div class="form-group">
@@ -172,6 +175,50 @@
     el.addEventListener('change', sync);
   });
   sync();
+
+  const checkBox = document.getElementById('personCheck');
+  const checkUrl = "{% url 'hr_hire_check' workplace.id %}";
+  async function checkPerson() {
+    const q = new URLSearchParams({
+      pinfl: (form.pinfl.value || '').trim(),
+      series: (form.passport_series.value || '').trim(),
+      number: (form.passport_number.value || '').trim(),
+    });
+    if (!q.get('pinfl') && !(q.get('series') && q.get('number'))) {
+      checkBox.hidden = true;
+      return;
+    }
+    try {
+      const res = await fetch(checkUrl + '?' + q.toString());
+      const data = await res.json();
+      if (data.kind === 'active') {
+        checkBox.hidden = false;
+        checkBox.innerHTML = 'Bu xodim allaqachon korxona xodimi: ' + data.name + ', ' + data.department + ', ' + data.position + '. <a href="' + data.card + '">Kartochka</a>';
+      } else if (data.kind === 'dismissed') {
+        checkBox.hidden = false;
+        checkBox.textContent = 'Bu shaxs arxivda bor: ' + data.name + '. Saqlanganda eski kartochka tiklanadi.';
+        if (!form.last_name.value) form.last_name.value = data.last_name || '';
+        if (!form.first_name.value) form.first_name.value = data.first_name || '';
+        if (!form.middle_name.value) form.middle_name.value = data.middle_name || '';
+        if (!form.birth_date.value) form.birth_date.value = data.birth_date || '';
+        if (!form.gender.value) form.gender.value = data.gender || '';
+        if (!form.pinfl.value) form.pinfl.value = data.pinfl || '';
+        if (!form.passport_series.value) form.passport_series.value = data.passport_series || '';
+        if (!form.passport_number.value) form.passport_number.value = data.passport_number || '';
+      } else if (data.kind === 'conflict') {
+        checkBox.hidden = false;
+        checkBox.textContent = 'JShShIR va pasport turli xodimlarga tegishli.';
+      } else {
+        checkBox.hidden = true;
+      }
+    } catch (err) {
+      checkBox.hidden = true;
+    }
+  }
+  ['pinflInput', 'passSeries', 'passNumber'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('blur', checkPerson);
+  });
 
   /* "Qidirish": look the person up among known FinAccount people and prefill the form */
   const lookupBtn = document.getElementById('lookupBtn');

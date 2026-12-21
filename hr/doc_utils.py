@@ -36,6 +36,8 @@ def add_document(employee, kind, title, blocks, *, number='', doc_date=None, sta
 def create_employee_from_stored(workplace, stored: dict, hired_at) -> Employee:
     """Create a new employee, or restore a dismissed card with the same PINFL (HR3 T6)."""
     pinfl = (stored.get('pinfl') or '').strip()
+    series = (stored.get('passport_series') or '').strip().upper()
+    number = (stored.get('passport_number') or '').strip()
     existing = None
     if pinfl:
         existing = (
@@ -43,6 +45,24 @@ def create_employee_from_stored(workplace, stored: dict, hired_at) -> Employee:
             .order_by('-id')
             .first()
         )
+    if existing is None and series and number:
+        existing = (
+            Employee.objects.filter(
+                passport_series__iexact=series,
+                passport_number=number,
+                status=Employee.STATUS_DISMISSED,
+            )
+            .order_by('-id')
+            .first()
+        )
+    active = Employee.objects.filter(status=Employee.STATUS_ACTIVE)
+    clash = None
+    if pinfl:
+        clash = active.filter(pinfl=pinfl).first()
+    if clash is None and series and number:
+        clash = active.filter(passport_series__iexact=series, passport_number=number).first()
+    if clash:
+        raise ValueError('Bu xodim allaqachon korxona xodimi.')
     fields = dict(
         workplace=workplace,
         status=Employee.STATUS_ACTIVE,

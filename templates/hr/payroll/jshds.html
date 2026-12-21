@@ -1,44 +1,76 @@
 {% extends 'base_app.html' %}
+{% load hr_extras %}
 {% block title %}JShDS forma — {{ t.brand }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t.mod_hr }}</h1>
 <p class="page-sub">{{ t.hr_module_sub }}</p>
 {% include 'hr/payroll/_chrome.html' %}
 <section class="panel-card payroll-panel">
-  {% include 'hr/payroll/_table_head.html' with title="JShDS forma" %}
-  <div class="hr-table-scroll"><table class="data-table payroll-table">
-    <thead><tr>
-      <th>T/R</th><th>Xodim</th><th>Lavozim</th><th>JShShIR</th>
-      <th>Ish o‘rni sana</th><th>Jismoniy shaxs turi</th><th>Holat</th><th>Shartnoma</th>
-      <th>Stavka</th><th>Ish o‘rni turi</th>
-      <th>YTD daromad</th><th>Davr daromadi</th>
-      <th>JShDS jami</th><th>JShDS davr</th>
-      <th>Imtiyozlar</th>
-    </tr></thead>
+  {% include 'hr/payroll/_table_head.html' with title="JShDS forma" no_import=1 show_export=1 %}
+  {% widthratio max_priv 1 3 as priv_cols %}
+  <div class="hr-table-scroll"><table class="data-table payroll-table payroll-jshds">
+    <thead>
+      <tr>
+        {% include 'hr/payroll/_prefix_th.html' with rs=2 %}
+        <th rowspan="2">Ish o‘rni tashkil qilingan sana</th>
+        <th rowspan="2"><span>Jismoniy shaxs turi</span>{% tip "Jismoniy shaxs turi kodi (JShDS ma’lumotnomasi bo‘yicha). 1 — O‘zbekiston Respublikasi fuqarosi (rezident)." %}</th>
+        <th rowspan="2"><span>Hisobot davrida xodimning holati</span>{% tip "Hisobot davrida xodimning holati kodi (JShDS ma’lumotnomasi bo‘yicha). 1 — ishlamoqda." %}</th>
+        <th rowspan="2"><span>Shartnoma turi</span>{% tip "Mehnat shartnomasi turi kodi (JShDS ma’lumotnomasi bo‘yicha). 1 — muddatsiz mehnat shartnomasi." %}</th>
+        <th rowspan="2"><span>Ish vaqti (stavka)</span>{% tip "Ish vaqti stavkasi. 1 — to‘liq stavka; 0,5 — yarim stavka." %}</th>
+        <th rowspan="2"><span>Ish o‘rni turi</span>{% tip "Ish o‘rni turi kodi (JShDS ma’lumotnomasi bo‘yicha). 1 — asosiy ish o‘rni." %}</th>
+        <th rowspan="2">Jami hisoblangan mehnatga haq to‘lash tarzidagi daromadlar (YTD)</th>
+        <th rowspan="2">Shundan hisobot davrida hisoblangan daromadlar</th>
+        <th class="grp" colspan="2">Jismoniy shaxslardan olinadigan daromad solig‘i</th>
+        <th class="grp" colspan="{% if max_priv %}{{ priv_cols }}{% else %}3{% endif %}">Soliq imtiyozlari</th>
+      </tr>
+      <tr>
+        <th>Jami hisoblangan soliq summasi (YTD)</th>
+        <th>Shundan hisobot davrida hisoblangan soliq summasi</th>
+        {% if max_priv %}{% for slot in priv_slots %}
+        <th>Imtiyoz raqami</th>
+        <th>Jami soliqqa tortilmaydigan mehnatga haq to‘lash tarzidagi daromadlar (YTD)</th>
+        <th>Shundan hisobot davrida soliqqa tortilmaydigan daromadlar</th>
+        {% endfor %}{% else %}
+        <th>Imtiyoz raqami</th>
+        <th>Jami soliqqa tortilmaydigan mehnatga haq to‘lash tarzidagi daromadlar (YTD)</th>
+        <th>Shundan hisobot davrida soliqqa tortilmaydigan daromadlar</th>
+        {% endif %}
+      </tr>
+    </thead>
     <tbody>
       {% for item in lined %}
       <tr>
-        <td>{{ forloop.counter }}</td>
-        <td class="cell-auto">{{ item.snap.full_name }}</td>
-        <td class="cell-auto">{{ item.snap.position }}</td>
-        <td class="cell-auto">{{ item.snap.pinfl }}</td>
-        <td class="cell-auto">{{ item.v.workplace_created }}</td>
-        <td class="cell-auto">{{ item.v.person_type }}</td>
-        <td class="cell-auto">{{ item.v.status_in_period }}</td>
-        <td class="cell-auto">{{ item.v.contract_type }}</td>
-        <td class="cell-auto">{{ item.v.stavka }}</td>
-        <td class="cell-auto">{{ item.v.workplace_type }}</td>
-        <td class="cell-auto">{{ item.v.ytd_income }}</td>
-        <td class="cell-auto">{{ item.v.period_income }}</td>
-        <td class="cell-auto">{{ item.v.jshds_total }}</td>
-        <td class="cell-auto">{{ item.v.jshds_period }}</td>
-        <td class="cell-auto">{% if item.v.privileges %}{{ item.v.privileges|length }}{% else %}—{% endif %}</td>
+        {% include 'hr/payroll/_prefix_td.html' %}
+        <td class="cell-auto">{{ item.r.jshds.workplace_created|dmy }}</td>
+        <td class="cell-auto">{{ item.r.jshds.person_type }}</td>
+        <td class="cell-auto">{{ item.r.jshds.status_code }}</td>
+        <td class="cell-auto">{{ item.r.jshds.contract_type }}</td>
+        <td class="cell-auto">{{ item.r.jshds.stavka|qty }}</td>
+        <td class="cell-auto">{{ item.r.jshds.workplace_type }}</td>
+        <td class="cell-auto num">{{ item.r.jshds.ytd_income|mny }}</td>
+        <td class="cell-auto num">{{ item.r.jshds.period_income|mny }}</td>
+        <td class="cell-auto num">{{ item.r.jshds.ytd_tax|mny }}</td>
+        <td class="cell-auto num">{{ item.r.jshds.period_tax|mny }}</td>
+        {% if max_priv %}{% for p in item.priv_cells %}
+          {% if p %}
+          <td class="cell-auto">{{ p.number }}</td>
+          <td class="cell-auto num">{{ p.ytd|mny }}</td>
+          <td class="cell-auto num">{{ p.period|mny }}</td>
+          {% else %}
+          <td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td>
+          {% endif %}
+        {% endfor %}{% else %}
+        <td class="cell-off">–</td><td class="cell-off">–</td><td class="cell-off">–</td>
+        {% endif %}
       </tr>
-      {% empty %}<tr><td colspan="15">Xodimlar yo‘q.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="{% if max_priv %}{{ priv_cols|add:'15' }}{% else %}18{% endif %}">Xodimlar yo‘q.</td></tr>{% endfor %}
     </tbody>
   </table></div>
-  <p class="hint">YTD yil boshidan; hisobot davri — tanlangan oy. Summalar so‘mda. Imtiyozlar 2+ bo‘lsa diapazon kengayadi.</p>
-  <div class="payroll-footer"><span>Jami: {{ total_count }} ta xodim</span>
-    <span class="payroll-legend"><span class="legend-auto"></span> Avtomatik ma’lumotlar</span></div>
+  {% include 'hr/payroll/_foot.html' %}
+  <p class="payroll-note"><span>ⓘ</span> <span>Jami — yil boshidan; hisobot davri — tanlangan oy.</span></p>
+  <p class="payroll-note"><span>ⓘ</span> <span>Ma’lumotlar tegishli bo‘limlardan avtomatik olinadi.</span></p>
 </section>
+<style>
+  .payroll-jshds thead th { min-width: 6.5rem; }
+</style>
 {% endblock %}

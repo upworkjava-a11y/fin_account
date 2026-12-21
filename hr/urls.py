@@ -1,10 +1,11 @@
 from django.urls import path
 
-from . import employee_views, payroll_views, views, wizard_views
+from . import dashboard_views, employee_views, payroll_views, views, wizard_views
 
 urlpatterns = [
     path('', views.personnel_card, name='hr_employees'),
     path('employees/', views.personnel_card, name='hr_employees_alias'),
+    path('employees/roster/', views.employee_roster, name='hr_employee_roster'),
     path('departments/new/', views.department_form, name='hr_department_new'),
     path('departments/<int:pk>/edit/', views.department_form, name='hr_department_edit'),
     path('departments/<int:pk>/close/', views.department_close, name='hr_department_close'),
@@ -15,6 +16,8 @@ urlpatterns = [
     path('hire/<int:workplace_id>/', views.hire_start, name='hr_hire'),
     path('hire/<int:workplace_id>/contract/', views.hire_contract, name='hr_hire_contract'),
     path('hire/<int:workplace_id>/lookup/', views.hire_lookup, name='hr_hire_lookup'),
+    path('hire/<int:workplace_id>/check/', views.hire_check, name='hr_hire_check'),
+    path('hire/<int:workplace_id>/order-pdf/', views.hire_order_pdf, name='hr_hire_order_pdf'),
     path('hire/<int:workplace_id>/discard/', views.hire_discard, name='hr_hire_discard'),
     path('hire/<int:workplace_id>/e-form/', wizard_views.hire_eform, name='hr_hire_eform'),
     path('hire/<int:workplace_id>/e-contract/preview/', wizard_views.econtract_preview, name='hr_econtract_preview'),
@@ -26,9 +29,12 @@ urlpatterns = [
     path('documents/<int:doc_id>/download/', employee_views.document_download, name='hr_document_download'),
     path('documents/<int:doc_id>/delete/', employee_views.document_delete, name='hr_document_delete'),
     path('documents/<int:doc_id>/sign/', employee_views.document_sign, name='hr_document_sign'),
+    path('documents/<int:doc_id>/signed/', employee_views.document_signed_upload, name='hr_document_signed'),
     path('verify/<uuid:token>/', employee_views.document_verify, name='hr_doc_verify'),
     path('payroll/', payroll_views.payroll, name='hr_payroll'),
-    path('payroll/archive/<int:pk>/download/', payroll_views.payroll_archive_download, name='hr_payroll_archive_dl'),
+    path('payroll/archive/<int:year>/zip/', payroll_views.payroll_archive_zip, name='hr_payroll_archive_zip'),
+    path('payroll/archive/<int:year>/<int:month>/', payroll_views.payroll_archive_month, name='hr_payroll_archive_month'),
+    path('dashboard/', dashboard_views.dashboard, name='hr_dashboard'),
     path('payroll/attachment/<int:pk>/', payroll_views.payroll_attachment, {'mode': 'download'}, name='hr_payroll_attachment'),
     path('payroll/attachment/<int:pk>/view/', payroll_views.payroll_attachment, {'mode': 'view'}, name='hr_payroll_attachment_view'),
     path('pit-social/', views.pit_social, name='hr_pit_social'),

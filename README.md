@@ -18,6 +18,10 @@ Open http://127.0.0.1:8000/
 
 Use `config.settings_pa` on the server. Copy `.env.example` to `.env` and set a real `SECRET_KEY`. Then migrate, `collectstatic`, point the Web app WSGI file at this project, map `/static/` to `staticfiles`, and Reload.
 
+**Before every `migrate` on a server with real data, back up the database** (`cp db.sqlite3 db.sqlite3.bak-$(date +%F)`; the backup is git-ignored). HR migrations `0006`/`0007` only remove legacy auto-seeded payroll demo rows (rows that stored display strings such as `work_type`); user-entered payroll inputs and month snapshots are kept. Migration `0007` also seeds the official 2026 production calendar.
+
+**HR demo data:** only guest sessions get the demo company automatically. For a registered/admin session create it explicitly with `python manage.py seed_hr_demo`.
+
 ## Admin / developer sign-in
 
 The landing page has an **Admin sifatida kirish** button (`/admin-login/`). The admin account opens every

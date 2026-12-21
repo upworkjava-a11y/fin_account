@@ -400,6 +400,14 @@ _ENTRIES = [
     ("Ish boshlangan sana noto‘g‘ri.", "Неверная дата начала работы.", "Invalid start date."),
 ]
 
+# Payroll / dashboard screens keep their strings in core/i18n_hr_payroll_*.py (ENTRIES = [(uz, ru, en), ...]).
+import importlib as _importlib
+import pkgutil as _pkgutil
+from pathlib import Path as _Path
+
+for _info in sorted(_pkgutil.iter_modules([str(_Path(__file__).parent)]), key=lambda i: i.name):
+    if _info.name.startswith('i18n_hr_payroll_') or _info.name == 'i18n_hr_kartochka':
+        _ENTRIES.extend(_importlib.import_module(f'core.{_info.name}').ENTRIES)
 _RU_TEXT = {uz: ru for uz, ru, _en in _ENTRIES}
 _EN_TEXT = {uz: en for uz, _ru, en in _ENTRIES}
 

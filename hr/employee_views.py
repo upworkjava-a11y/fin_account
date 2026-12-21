@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
 
 from . import contract_texts as T
-from .access import guest_stop
+from .access import demo_seed, guest_stop
 from .contracts import build_dismiss_order_blocks, org_profile
 from .doc_utils import add_document, verify_url
 from .models import (
@@ -23,7 +23,6 @@ from .models import (
     HrOrder,
     LaborContract,
     Workplace,
-    ensure_hr_seed,
 )
 from .pdfgen import render_pdf
 from .services import (
@@ -183,7 +182,7 @@ def _save_card(emp, contract, wp, f):
 
 @require_http_methods(['GET', 'POST'])
 def employee_card(request, employee_id):
-    ensure_hr_seed()
+    demo_seed(request)
     emp = get_object_or_404(Employee.objects.select_related('workplace__department'), pk=employee_id)
     wp = emp.workplace
     contract = emp.current_contract
@@ -344,7 +343,8 @@ def _dismiss(emp, wp, contract, ddate, odate, form):
 @require_safe
 def document_download(request, doc_id):
     doc = get_object_or_404(EmployeeDocument.objects.select_related('employee'), pk=doc_id)
-    if doc.file:
+    want_signed = request.GET.get('signed') == '1'
+    if doc.file and (want_signed or not doc.is_generated):
         try:
             handle = doc.file.open('rb')
         except FileNotFoundError:
@@ -364,7 +364,7 @@ def document_download(request, doc_id):
 def document_view(request, doc_id):
     """HTML view of a generated document (opens without downloading)."""
     doc = get_object_or_404(EmployeeDocument.objects.select_related('employee'), pk=doc_id)
-    if doc.file:
+    if doc.file and not doc.is_generated:
         return redirect('hr_document_download', doc_id=doc.pk)
     qr = None
     if doc.kind in (EmployeeDocument.KIND_ORDER_HIRE, EmployeeDocument.KIND_ORDER_DISMISS):
@@ -399,7 +399,7 @@ def document_verify(request, token):
 @require_safe
 def employee_archive(request):
     """All dismissed cards move here immediately (HR3 T5)."""
-    ensure_hr_seed()
+    demo_seed(request)
     employees = (
         Employee.objects.filter(status=Employee.STATUS_DISMISSED)
         .select_related('workplace__department')
@@ -410,6 +410,33 @@ def employee_archive(request):
         'hr/archive.html',
         {'employees': employees, 'hr_mode': 'archive'},
     )
+
+
+@require_http_methods(['POST'])
+def document_signed_upload(request, doc_id):
+    """Attach the signed paper scan (PDF, max 10 MB) to a generated contract or order."""
+    doc = get_object_or_404(EmployeeDocument.objects.select_related('employee'), pk=doc_id)
+    emp = doc.employee
+    blocked = guest_stop(request, reverse('hr_employee_card', args=[emp.pk]) + '?tab=docs')
+    if blocked:
+        return blocked
+    upload = request.FILES.get('file')
+    if not doc.is_generated:
+        messages.error(request, 'Imzolangan nusxa faqat shartnoma yoki buyruq qatoriga yuklanadi.')
+    elif not upload:
+        messages.error(request, 'Faylni tanlang.')
+    elif os.path.splitext(upload.name)[1].lower() != '.pdf':
+        messages.error(request, 'Imzolangan nusxa PDF bo‘lishi kerak.')
+    elif upload.size > MAX_UPLOAD:
+        messages.error(request, 'Fayl hajmi 10 MB dan oshmasligi kerak.')
+    else:
+        if doc.file:
+            doc.file.delete(save=False)
+        doc.file = upload
+        doc.status = 'Imzolangan'
+        doc.save(update_fields=['file', 'status'])
+        messages.success(request, 'Imzolangan nusxa yuklandi.')
+    return redirect(reverse('hr_employee_card', args=[emp.pk]) + '?tab=docs')
 
 
 @require_http_methods(['POST'])

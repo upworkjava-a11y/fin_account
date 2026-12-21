@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from .models import Department, Employee, HrOrder, LaborContract, Workplace
+from .models import (
+    Department,
+    Employee,
+    HrOrder,
+    LaborContract,
+    PayrollSettings,
+    ProductionCalendarDay,
+    Workplace,
+)
 
 
 @admin.register(Department)
@@ -29,3 +37,15 @@ class LaborContractAdmin(admin.ModelAdmin):
 @admin.register(HrOrder)
 class HrOrderAdmin(admin.ModelAdmin):
     list_display = ('number', 'date', 'employee_name', 'order_type', 'status')
+
+
+@admin.register(ProductionCalendarDay)
+class ProductionCalendarDayAdmin(admin.ModelAdmin):
+    list_display = ('date', 'kind', 'applies_to', 'name_uz', 'source')
+    list_filter = ('kind', 'applies_to')
+    date_hierarchy = 'date'
+
+
+@admin.register(PayrollSettings)
+class PayrollSettingsAdmin(admin.ModelAdmin):
+    list_display = ('jshds_rate', 'inps_rate', 'yait_rate', 'avg_divisor', 'deduct_cap_pct', 'deadline_days')

@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 *.sqlite3
 db.sqlite3
+db.sqlite3.bak*
 telegram_bot/storage/**
 !telegram_bot/storage/.gitkeep
 .env
@@ -29,3 +30,10 @@ hr3_tz_images/
 hr3_tz_work/
 ehf_tz_images/
 ehf_tz_work/
+
+# HR payroll TZ working files
+hr4_tz_images/
+hr5_tz_images/
+hr4_*_extracted.txt
+hr3_image_vision_notes.md
+_extract_hr2.py

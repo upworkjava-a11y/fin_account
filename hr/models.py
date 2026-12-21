@@ -16,6 +16,7 @@ class Department(models.Model):
     name_ru = models.CharField(max_length=255, blank=True)
     is_none = models.BooleanField(default=False)
     sort_order = models.PositiveIntegerField(default=0)
+    closed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -26,16 +27,30 @@ class Department(models.Model):
 
     @property
     def employee_count(self):
-        return self.workplaces.filter(status=Workplace.STATUS_OCCUPIED).count()
+        """Active staff on this node (occupied seats). Used by hiring rules."""
+        return self.workplaces.filter(closed_at__isnull=True, status=Workplace.STATUS_OCCUPIED).count()
+
+    @property
+    def seat_count(self):
+        """Open workplaces on this node (occupied + vacant). Closed seats are excluded."""
+        return self.workplaces.filter(closed_at__isnull=True).count()
+
+    @property
+    def vacant_count(self):
+        return self.workplaces.filter(closed_at__isnull=True, status=Workplace.STATUS_VACANT).count()
+
+    def display_name(self, lang='uz'):
+        if lang == 'ru' and self.name_ru:
+            return self.name_ru
+        return self.name_uz
 
     @property
     def can_close(self):
-        """Close only when this node has zero occupied seats (and no child depts if root-none)."""
-        if self.employee_count:
+        """Close when this node and every open descendant have zero active employees."""
+        if self.is_none or self.closed_at:
             return False
-        if self.is_none:
-            return not self.children.exists()
-        return True
+        from .org import tree_active_count
+        return tree_active_count(self) == 0
 
 
 class Workplace(models.Model):
@@ -59,6 +74,7 @@ class Workplace(models.Model):
     salary_mode = models.CharField(max_length=20, choices=SALARY_CHOICES, default=SALARY_AMOUNT)
     salary_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_VACANT)
+    closed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -149,13 +165,40 @@ class Employee(models.Model):
     hired_at = models.DateField(null=True, blank=True)
     # Months of insurance tenure before hire (feeds sick-leave calc / Xodim ma'lumoti).
     insurance_tenure_months = models.PositiveIntegerField(default=0)
+    # Unique payroll "Tabel raqami"; assigned at hire (next free number), kept on re-hire.
+    tabel_number = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['last_name', 'first_name']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['tabel_number'],
+                condition=models.Q(tabel_number__isnull=False),
+                name='hr_employee_unique_tabel_number',
+            ),
+            models.UniqueConstraint(
+                fields=['pinfl'],
+                condition=models.Q(status='active') & ~models.Q(pinfl=''),
+                name='hr_employee_unique_active_pinfl',
+            ),
+        ]
 
     def __str__(self):
         return self.full_name
+
+    @classmethod
+    def next_tabel_number(cls) -> int:
+        top = cls.objects.exclude(tabel_number__isnull=True).aggregate(m=models.Max('tabel_number'))['m']
+        return (top or 0) + 1
+
+    def save(self, *args, **kwargs):
+        if self.tabel_number is None:
+            self.tabel_number = Employee.next_tabel_number()
+            update_fields = kwargs.get('update_fields')
+            if update_fields is not None:
+                kwargs['update_fields'] = list(update_fields) + ['tabel_number']
+        super().save(*args, **kwargs)
 
     @property
     def full_name(self):
@@ -324,6 +367,8 @@ class PayrollMonthCalendar(models.Model):
     extra_days_5 = models.JSONField(default=list, blank=True)
     extra_days_6 = models.JSONField(default=list, blank=True)
     note = models.CharField(max_length=255, blank=True)
+    # "Korxonada shu oyda ish bo'lmadi": every Tabel row becomes 0 (manual values are kept, not overwritten).
+    no_work = models.BooleanField(default=False)
 
     class Meta:
         unique_together = [('year', 'month')]
@@ -339,6 +384,49 @@ class PayrollMonthCalendar(models.Model):
         self.extra_days_6 = days6
         self.extra_rest_5 = len(days5)
         self.extra_rest_6 = len(days6)
+
+
+class HrFlag(models.Model):
+    """One-time markers (demo seed already applied, and similar)."""
+
+    key = models.CharField(max_length=64, unique=True)
+    value = models.CharField(max_length=255, blank=True)
+
+    def __str__(self):
+        return self.key
+
+
+class ProductionCalendarDay(models.Model):
+    """Official production-calendar day (holiday, moved day off or a worked weekend).
+
+    Years with no rows have no automatic days: only weekends plus manual extra days count.
+    """
+
+    HOLIDAY = 'holiday'
+    EXTRA_OFF = 'extra_off'
+    MOVED_OFF = 'moved_off'
+    WORKED_WEEKEND = 'worked_weekend'
+    KIND_CHOICES = [
+        (HOLIDAY, 'Bayram'),
+        (EXTRA_OFF, 'Qo‘shimcha dam olish'),
+        (MOVED_OFF, 'Ko‘chirilgan dam olish'),
+        (WORKED_WEEKEND, 'Ish kuni (dam olish ko‘chirilgan)'),
+    ]
+    OFF_KINDS = (HOLIDAY, EXTRA_OFF, MOVED_OFF)
+    APPLIES_CHOICES = [('all', 'Hammasi'), ('5', '5 kunlik'), ('6', '6 kunlik')]
+
+    date = models.DateField()
+    kind = models.CharField(max_length=16, choices=KIND_CHOICES, default=HOLIDAY)
+    applies_to = models.CharField(max_length=3, choices=APPLIES_CHOICES, default='all')
+    name_uz = models.CharField(max_length=160, blank=True)
+    source = models.CharField(max_length=160, blank=True)
+
+    class Meta:
+        unique_together = [('date', 'kind', 'applies_to')]
+        ordering = ['date', 'applies_to']
+
+    def __str__(self):
+        return f'{self.date} {self.kind} ({self.applies_to})'
 
 
 class EmployeeMonthSnapshot(models.Model):
@@ -375,10 +463,70 @@ class EmployeeMonthSnapshot(models.Model):
     avg_monthly = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
     avg_daily = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
     insurance_tenure_months = models.PositiveIntegerField(default=0)
+    tabel_number = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
         unique_together = [('year', 'month', 'employee')]
         ordering = ['full_name', 'id']
+
+
+class PayrollPeriod(models.Model):
+    """Approval state of a payroll month. Approved = locked (inputs and imports disabled)."""
+
+    year = models.PositiveIntegerField()
+    month = models.PositiveSmallIntegerField()
+    approved = models.BooleanField(default=False)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.CharField(max_length=120, blank=True)
+
+    class Meta:
+        unique_together = [('year', 'month')]
+        ordering = ['-year', '-month']
+
+    def __str__(self):
+        return f'{self.year}-{self.month:02d} {"approved" if self.approved else "open"}'
+
+
+class PayrollAudit(models.Model):
+    """Who approved / cancelled approval of a month and why."""
+
+    year = models.PositiveIntegerField()
+    month = models.PositiveSmallIntegerField()
+    action = models.CharField(max_length=32)  # approve | unapprove
+    by = models.CharField(max_length=120, blank=True)
+    reason = models.TextField(blank=True)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-at', '-id']
+
+
+class PayrollSettings(models.Model):
+    """Single-row payroll settings (rates, divisors, tables). Use PayrollSettings.load()."""
+
+    jshds_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('12'))
+    inps_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('0.1'))
+    yait_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('12'))
+    avg_divisor = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal('25.3'))
+    sick_employer_days = models.PositiveSmallIntegerField(default=3)
+    deduct_cap_pct = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('50'))
+    trip_exempt_per_day = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal('0'))
+    deadline_days = models.PositiveSmallIntegerField(default=0)  # days after month end before "Muddati o'tgan"
+    # [[max_staj_months_inclusive, pct], ...] ascending; last row catches the rest.
+    sick_tiers = models.JSONField(default=list, blank=True)
+    # {"9": 1000000} — tax-free limit per material-aid type number (empty = unknown, all taxable)
+    aid_limits = models.JSONField(default=dict, blank=True)
+
+    DEFAULT_TIERS = [[60, 60], [96, 80], [100000, 100]]
+
+    @classmethod
+    def load(cls) -> 'PayrollSettings':
+        obj = cls.objects.first()
+        if obj is None:
+            obj = cls.objects.create(sick_tiers=cls.DEFAULT_TIERS)
+        elif not obj.sick_tiers:
+            obj.sick_tiers = cls.DEFAULT_TIERS
+        return obj
 
 
 class PayrollRow(models.Model):
@@ -419,27 +567,20 @@ class PayrollRow(models.Model):
         ordering = ['employee_id', 'id']
 
 
-class PayrollArchiveFile(models.Model):
-    """Downloadable archived Excel (or ZIP metadata) for years older than the live 3-year window."""
-
-    year = models.PositiveIntegerField()
-    month = models.PositiveSmallIntegerField(null=True, blank=True)  # null = yearly ZIP
-    title = models.CharField(max_length=255)
-    file = models.FileField(upload_to='hr_payroll_archive/', blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ['-year', 'month']
-
-
 def ensure_hr_seed():
-    """Create baseline departments and 4–5 sample workplaces/employees."""
+    """Create baseline departments and sample workplaces once.
+
+    After the first run a marker is stored, so a department or seat the user
+    closed is not recreated on the next page load.
+    """
     from datetime import date
 
     none_dept, _ = Department.objects.get_or_create(
         is_none=True,
         defaults={'name_uz': "Bo‘linma mavjud emas", 'name_ru': '', 'sort_order': 0},
     )
+    if HrFlag.objects.filter(key='hr_demo_seeded').exists():
+        return
 
     def dept(name_uz, name_ru, sort_order, parent=None):
         parent = parent or none_dept
@@ -626,4 +767,5 @@ def ensure_hr_seed():
         )
 
     _ = vacant_micro, vacant_accountant, vacant_dev, vacant_home
+    HrFlag.objects.get_or_create(key='hr_demo_seeded', defaults={'value': '1'})
     return none_dept

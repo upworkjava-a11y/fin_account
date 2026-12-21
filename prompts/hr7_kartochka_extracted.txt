@@ -1,0 +1,15 @@
+﻿HR checking up and testing
+Dizaynni ko`rib chiqish lozim. Bir joyda ma`lumot sig`mayapti, bir joyda bo`sh joylar qolgan.
+center889000
+Xodimi yo`q bo`limlarni ham o`chirish imkoni yo`q
+right3917950Vacant joylarni ham o`chirish imkoni mavjud emas bundan tashqari bitta ishlavotgan ishchisi bo`lsa hamda bitta vacant joy yaratilsa shu bo`linmada ish o`rinlari soni 2 ta bo`lishi lozim bittamas.
+Bo`linma bor va bo`lim bor. Bo`lim har doim bo`linma ichida bo`ladi. Bu masalada my.mehnatni o`zidayam chalkashlik bor. Sayt yangi ochilganda faqat “Bo`linma mavjud emas” turadi. Keyin bo`lim yaratishga bosilganda bo`linma mavjud emasni tanlab A nomli bo`lim ochiladi. Keyin bo`linma mavjud emas va A nomli bo`lim ochiladi. Keyin yana qaytadan bo`lim yaratishga kirib, Bo`linmaga A nomli bo`limni tanlab B nomli bo`lim ochsak. Endi A nomli bo`linmani ichidagi B nomli bo`lim bo`ladi. Interfeysda bo`linma va bo`lim ko`rinishi quyidagicha bo`ladi.
+center99060
+20993103727450Lekin ish joyida yaratishda har birini Ichida yaratish imkoni bo`lsin. Bo`linma mavjud emas Ichida ham, A nomli bo`linma Ichida ham, B nomli bo`limda ham.
+Shartnomalar rasmiylashtirishdan oldin vakansiya ochilgandagi ma`lumotlar barchasi keying etaplarga avtomat o`tishi lozim. Bosh vrach to`ldirilmoqda lekin lavozim bosh mikrobiolog bolib qolgan. Stavka ham shunday
+center8001000
+Shartnoma avtomat E-1 bir bo`lib shakllanib kelinganda Ishga qabul qilish buyrug`iyam E-1 bo`lsin, bu taklif sifatida avtomat chiqsin va o`zgartirib bo`lsin.
+Buyruq shablonini o`zgartirish lozim
+Shartnomani qog`oz shaklda to`ldirish tanlanganda ham avtomat buyruq shakllansin va saqlash bosilganda xodim kartochkasiga o`tib qolsin va buyruq pdfini yuklash bo`lsin.
+Xodimni tanish mehanizmi bo`lsin ya`ni 2 trigger bo`lsin. 1. Passport seriya 2. PINFL. Xodim shifokor bo`lib ishga kirdi xodimni yana shifokor qilib kiritmoqchi bo`lsa ushbu xodim allaqachon korxona xodimi deb chiqarsin double kirim bo`lmasin.
+Barcha mavjud xodimlar ro`yxati shakllantirish tugmasi qo`shamiz bunda bo`limlar orqali ajratilmasdan hamma mavjud ishchilar ro`yxati chiqadi Tasdiqlangan. Vakantlar bundan mustasno. Yoki tugmas qilmasdan tagida jadval qilish keremi va u ro`yxatni excelga export qilisham bo`lsin.

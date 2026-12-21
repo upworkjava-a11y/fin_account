@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from . import contract_texts as T
-from .access import guest_stop
+from .access import demo_seed, guest_stop
 from .contracts import (
     STEP_FIELDS,
     STEP_KEYS,
@@ -30,12 +30,35 @@ from .contracts import (
     time_options,
 )
 from .doc_utils import add_document, create_employee_from_stored, salary_text
-from .models import EmployeeDocument, HireDraft, HrOrder, LaborContract, Workplace, ensure_hr_seed
+from .models import EmployeeDocument, HireDraft, HrOrder, LaborContract, Workplace
+from .org import next_prefixed_number, number_taken
 from .pdfgen import render_pdf
 from .services import format_date, parse_date
 from .views import _hire_clear, _hire_get
 
 EC_KEY = 'hr_ec'
+
+
+def _seat_stamp(workplace) -> str:
+    return '|'.join([
+        str(workplace.id),
+        workplace.department.name_uz,
+        workplace.title_uz,
+        workplace.classifier_title or '',
+        f'{workplace.stavka:.2f}',
+        workplace.salary_mode,
+        '' if workplace.salary_amount is None else f'{workplace.salary_amount:.0f}',
+    ])
+
+
+def _sync_seat(data, workplace):
+    """Seat fields are always read from the workplace, never from a stale draft copy."""
+    data['workplace_id'] = workplace.id
+    data['department'] = workplace.department.name_uz
+    data['position'] = workplace.title_uz
+    data['classifier_title'] = workplace.classifier_title
+    data['stavka'] = f'{workplace.stavka:.2f}'
+    data['seat_stamp'] = _seat_stamp(workplace)
 
 
 def _ec_all(request):
@@ -93,7 +116,7 @@ def _load(request, workplace_id):
 @require_http_methods(['GET', 'POST'])
 def hire_eform(request, workplace_id):
     """Pick one of the four electronic contract types."""
-    ensure_hr_seed()
+    demo_seed(request)
     workplace, stored, problem = _load(request, workplace_id)
     if problem == 'start':
         return redirect('hr_hire', workplace_id=workplace_id)
@@ -113,11 +136,13 @@ def hire_eform(request, workplace_id):
             messages.error(request, 'Shartnoma turini tanlang.')
         else:
             if not draft or draft['form_type'] != form_type:
-                number = f"E-{LaborContract.objects.filter(mode=LaborContract.MODE_ELECTRONIC).count() + 1}"
+                number = next_prefixed_number('E-')
+                data = default_data(form_type, workplace, stored, number)
+                _sync_seat(data, workplace)
                 draft = {
                     'form_type': form_type,
                     'done': [],
-                    'data': default_data(form_type, workplace, stored, number),
+                    'data': data,
                 }
                 _ec_save(request, workplace_id, draft)
             return redirect('hr_econtract_step', workplace_id=workplace_id, step=1)
@@ -132,7 +157,7 @@ def hire_eform(request, workplace_id):
 
 @require_http_methods(['GET', 'POST'])
 def econtract_step(request, workplace_id, step):
-    ensure_hr_seed()
+    demo_seed(request)
     workplace, stored, problem = _load(request, workplace_id)
     if problem == 'start':
         return redirect('hr_hire', workplace_id=workplace_id)
@@ -156,6 +181,12 @@ def econtract_step(request, workplace_id, step):
 
     key = keys[step - 1]
     d = draft['data']
+    previous_stamp = d.get('seat_stamp')
+    _sync_seat(d, workplace)
+    seat_updated = bool(previous_stamp and previous_stamp != d.get('seat_stamp'))
+    if seat_updated:
+        messages.info(request, 'Ish o‘rni ma’lumotlari yangilandi. Bo‘lim, lavozim va stavka qayta olindi.')
+        _ec_save(request, workplace_id, draft)
     errors: list[str] = []
 
     if request.method == 'POST':
@@ -246,7 +277,7 @@ def _blocks_for(draft):
 
 @require_http_methods(['GET', 'POST'])
 def econtract_preview(request, workplace_id):
-    ensure_hr_seed()
+    demo_seed(request)
     workplace, stored, problem = _load(request, workplace_id)
     if problem == 'start':
         return redirect('hr_hire', workplace_id=workplace_id)
@@ -263,6 +294,7 @@ def econtract_preview(request, workplace_id):
         return redirect('hr_econtract_step', workplace_id=workplace_id, step=missing[0])
 
     d = draft['data']
+    _sync_seat(d, workplace)
     errors: list[str] = []
     contract_date = parse_date(d.get('date', ''))
     order_form = {
@@ -285,6 +317,8 @@ def econtract_preview(request, workplace_id):
             order_date = parse_date(order_form['order_date'])
             if not order_form['order_number']:
                 errors.append('Buyruq raqami majburiy.')
+            elif number_taken(order_form['order_number']):
+                errors.append('Bu buyruq raqami allaqachon ishlatilgan.')
             if not order_date:
                 errors.append('Buyruq sanasi noto‘g‘ri.')
             if contract_date and order_date and order_date < contract_date:
@@ -318,6 +352,7 @@ def econtract_pdf(request, workplace_id):
     draft = _ec_get(request, workplace_id)
     if problem or not draft:
         raise Http404
+    _sync_seat(draft['data'], workplace)
     blocks = _blocks_for(draft)
     title = f"{draft['data'].get('number')}-son mehnat shartnomasi"
     pdf = render_pdf(title, blocks, footer='FinAccount.uz — mehnat shartnomasi (qoralama)')
@@ -328,6 +363,7 @@ def econtract_pdf(request, workplace_id):
 
 def _finalize(request, workplace, stored, draft, order_number, order_date):
     d = draft['data']
+    _sync_seat(d, workplace)
     form_type = draft['form_type']
     org = org_profile()
     contract_date = parse_date(d.get('date', '')) or date.today()

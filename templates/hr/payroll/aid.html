@@ -1,4 +1,5 @@
 {% extends 'base_app.html' %}
+{% load hr_extras %}
 {% block title %}Moddiy yordam va bo‘naklar — {{ t.brand }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t.mod_hr }}</h1>
@@ -6,93 +7,144 @@
 {% include 'hr/payroll/_chrome.html' %}
 <section class="panel-card payroll-panel">
   {% include 'hr/payroll/_table_head.html' with title="Moddiy yordam va bo‘naklar" %}
-  <form method="post">{% csrf_token %}
-    <input type="hidden" name="action" value="save_rows">
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="action" value="save_rows">
     <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
     <input type="hidden" name="section" value="aid">
-    <div class="hr-table-scroll"><table class="data-table payroll-table">
+    <div class="hr-table-scroll"><table class="data-table payroll-table aid-table">
       <thead>
         <tr>
-          <th rowspan="2">T/R</th>
-          <th rowspan="2">Xodim</th>
-          <th rowspan="2">Bo‘lim</th>
-          <th rowspan="2">Lavozim</th>
-          <th rowspan="2">JShShIR</th>
-          <th rowspan="2">Oklad</th>
-          <th rowspan="2">O‘rtacha</th>
-          <th rowspan="2">YTD yordam</th>
-          <th colspan="5" class="th-group">Moddiy yordam</th>
-          <th colspan="5" class="th-group">Qaytariladigan bo‘naklar</th>
+          {% include 'hr/payroll/_prefix_th.html' with rs=3 %}
+          <th rowspan="3">Haqiqatda joriy oy uchun hisoblangan oklad<br><small>(so‘m)</small></th>
+          <th rowspan="3">O‘rtacha oylik daromad<br><small>(so‘m)</small></th>
+          <th rowspan="3">Yil boshidan hisoblangan jami moddiy yordam<br><small>(so‘m)</small></th>
+          <th colspan="7" class="grp">Moddiy yordam</th>
+          <th colspan="7" class="grp">Qaytariladigan bo‘naklar</th>
         </tr>
         <tr>
-          <th>Moddiy yordam turi</th>
-          <th>Hisoblash bazasi</th>
-          <th>Hisoblash usuli</th>
-          <th>Foiz yoki koeffitsiyent</th>
-          <th>Moddiy yordam summasi</th>
-          <th>Bo‘nak turi</th>
-          <th>Sana</th>
-          <th>Berilgan</th>
-          <th>Qaytarilgan</th>
-          <th>Qoldiq</th>
+          <th rowspan="2">Moddiy yordam turi</th>
+          <th rowspan="2">Hisoblash bazasi</th>
+          <th rowspan="2">Hisoblash usuli</th>
+          <th rowspan="2">Foiz yoki koeffitsiyent</th>
+          <th rowspan="2">Moddiy yordam summasi<br><small>(so‘m)</small></th>
+          <th colspan="2" class="grp">Shundan:</th>
+          <th rowspan="2">Oldingi bo‘naklar bo‘yicha xodim qarzi<br><small>(so‘m)</small></th>
+          <th rowspan="2">Bo‘nak turi</th>
+          <th rowspan="2">Berilgan sana</th>
+          <th rowspan="2">Berilgan summa<br><small>(so‘m)</small></th>
+          <th rowspan="2">Qaytarilgan summa<br><small>(so‘m)</small></th>
+          <th rowspan="2">Ish haqidan ushlab qolish</th>
+          <th rowspan="2">Qolgan qarzdorlik<br><small>(so‘m)</small></th>
+        </tr>
+        <tr>
+          <th><span>Soliqdan ozod qismi</span>{% tip "Soliq imtiyozi: tekshirish talab etiladi" "warn" %}</th>
+          <th><span>Soliqqa tortiladigan qismi</span>{% tip "Soliq imtiyozi: tekshirish talab etiladi" "warn" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for item in lined %}
-        <tr>
-          <td>{{ forloop.counter }}</td>
-          <td class="cell-auto">{{ item.snap.full_name }}</td>
-          <td class="cell-auto">{{ item.snap.department_name }}</td>
-          <td class="cell-auto">{{ item.snap.position }}</td>
-          <td class="cell-auto">{{ item.snap.pinfl }}</td>
-          <td class="cell-auto">{{ item.v.salary }}</td>
-          <td class="cell-auto">{{ item.v.avg }}</td>
-          <td class="cell-auto">{{ item.v.ytd_aid }}</td>
-          <td class="aid-type-cell">
-            <select class="cell-manual aid-type-select" name="row_{{ item.row.pk }}_aid_type">
-              <option value="">— Tanlang —</option>
-              {% for opt in aid_types %}
-                <option value="{{ opt }}" {% if item.v.aid_type == opt %}selected{% endif %}>{{ opt }}</option>
-              {% endfor %}
-            </select>
+        {% for ln in item.lines %}
+        <tr data-emp="{{ item.id }}">
+          {% if forloop.first %}
+          <td class="sticky-a" data-prefix rowspan="{{ item.n }}">{{ forloop.parentloop.counter }}</td>
+          <td class="sticky-b cell-auto" data-prefix rowspan="{{ item.n }}">{{ item.snap.full_name }}</td>
+          <td class="cell-auto" data-prefix rowspan="{{ item.n }}">{{ item.snap.department_name }}</td>
+          <td class="cell-auto" data-prefix rowspan="{{ item.n }}">{{ item.snap.position }}</td>
+          <td class="cell-auto" data-prefix rowspan="{{ item.n }}">{{ item.snap.pinfl }}</td>
+          <td class="cell-auto num" data-prefix rowspan="{{ item.n }}">{{ item.r.aid.oklad|mny }}</td>
+          <td class="cell-auto num" data-prefix rowspan="{{ item.n }}">{{ item.r.aid.avg_monthly|mny }}</td>
+          <td class="cell-auto num" data-prefix rowspan="{{ item.n }}">{{ item.r.aid.ytd|mny }}</td>
+          {% endif %}
+          {% ename item.id 'type' group='aid' i=ln.i as nm_type %}
+          {% ename item.id 'base' group='aid' i=ln.i as nm_base %}
+          {% ename item.id 'method' group='aid' i=ln.i as nm_method %}
+          {% ename item.id 'coeff' group='aid' i=ln.i as nm_coeff %}
+          {% ename item.id 'amount' group='aid' i=ln.i as nm_amount %}
+          {% ename item.id 'type' group='adv' i=ln.i as nm_atype %}
+          {% ename item.id 'date' group='adv' i=ln.i as nm_adate %}
+          {% ename item.id 'given' group='adv' i=ln.i as nm_given %}
+          {% ename item.id 'repaid' group='adv' i=ln.i as nm_repaid %}
+          {% ename item.id 'payroll_deduct' group='adv' i=ln.i as nm_deduct %}
+          <td>{% mselect nm_type ln.a.type aid_types 'w-lg' %}</td>
+          <td>{% mselect nm_base ln.a.base aid_bases 'w-md' %}</td>
+          <td data-aid="method"{% if ln.a.base_no == 3 %} class="cell-off"{% endif %}>
+            <span class="aid-dash"{% if ln.a.base_no != 3 %} hidden{% endif %}>—</span>
+            <span class="aid-ctl"{% if ln.a.base_no == 3 %} hidden{% endif %}>{% mselect nm_method ln.a.method aid_methods 'w-md' %}</span>
           </td>
-          <td>
-            <select class="cell-manual" name="row_{{ item.row.pk }}_aid_base">
-              {% for opt in aid_bases %}
-                <option value="{{ opt }}" {% if item.v.aid_base == opt %}selected{% endif %}>{{ opt }}</option>
-              {% endfor %}
-            </select>
+          <td data-aid="coeff"{% if ln.a.base_no == 3 %} class="cell-off"{% endif %}>
+            <span class="aid-dash"{% if ln.a.base_no != 3 %} hidden{% endif %}>—</span>
+            <span class="aid-ctl"{% if ln.a.base_no == 3 %} hidden{% endif %}>{% minput nm_coeff ln.a.coeff|inp 'w-sm' %}</span>
           </td>
-          <td>
-            <select class="cell-manual" name="row_{{ item.row.pk }}_aid_method">
-              {% for opt in aid_methods %}
-                <option value="{{ opt }}" {% if item.v.aid_method == opt %}selected{% endif %}>{{ opt }}</option>
-              {% endfor %}
-            </select>
+          <td data-aid="sum" class="num{% if ln.a.base_no != 3 %} cell-auto{% endif %}">
+            <span class="aid-auto" data-clear{% if ln.a.base_no == 3 %} hidden{% endif %}>{{ ln.a.sum|mny }}</span>
+            <span class="aid-ctl"{% if ln.a.base_no != 3 %} hidden{% endif %}>{% minput nm_amount ln.a.amount|inp 'w-md' %}</span>
           </td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_aid_coeff" value="{{ item.v.aid_coeff|default:'' }}" placeholder="%"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_aid_sum" value="{{ item.v.aid_sum }}"></td>
-          <td>
-            <select class="cell-manual" name="row_{{ item.row.pk }}_adv_type">
-              <option value="">—</option>
-              {% for opt in advance_types %}
-                <option value="{{ opt }}" {% if item.v.adv_type == opt %}selected{% endif %}>{{ opt }}</option>
-              {% endfor %}
-            </select>
+          <td class="num {% if ln.a.unknown %}cell-info{% else %}cell-auto{% endif %}" data-clear>{{ ln.a.exempt|mny }}</td>
+          <td class="num {% if ln.a.unknown %}cell-info{% else %}cell-auto{% endif %}" data-clear>{{ ln.a.taxable|mny }}</td>
+          {% if forloop.first %}
+          <td class="cell-auto num" data-prefix rowspan="{{ item.n }}">{{ item.r.aid.adv_prev_debt|mny }}</td>
+          {% endif %}
+          <td>{% mselect nm_atype ln.b.type advance_types 'w-lg' %}</td>
+          <td>{% if locked %}{{ ln.b.date|dmy|default:'—' }}{% else %}{% minput nm_adate ln.b.date|iso 'w-md' 'date' %}{% endif %}</td>
+          <td>{% minput nm_given ln.b.given|inp 'w-md' %}</td>
+          <td>{% minput nm_repaid ln.b.repaid|inp 'w-md' %}</td>
+          <td class="num">{% if locked %}{% if ln.b.payroll_deduct == '1' %}✓{% else %}—{% endif %}{% else %}<input type="checkbox" name="{{ nm_deduct }}" value="1"{% if ln.b.payroll_deduct == '1' %} checked{% endif %}>{% endif %}</td>
+          {% if forloop.first %}
+          <td class="cell-auto num" data-prefix rowspan="{{ item.n }}">
+            <b>{{ item.r.aid.adv_remaining|mny }}</b>
+            {% if not locked %}<button type="button" class="slot-add" data-row-add="{{ item.id }}" title="+ qator">+</button>{% endif %}
           </td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_adv_date" value="{{ item.v.adv_date }}" placeholder="kk.oo.yyyy"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_adv_given" value="{{ item.v.adv_given }}"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_adv_repaid" value="{{ item.v.adv_repaid }}"></td>
-          <td class="cell-auto">{{ item.v.adv_left }}</td>
+          {% endif %}
         </tr>
-        {% empty %}<tr><td colspan="18">Xodimlar yo‘q.</td></tr>{% endfor %}
+        {% endfor %}
+        {% empty %}<tr><td colspan="22">Xodimlar yo‘q.</td></tr>{% endfor %}
       </tbody>
     </table></div>
-    <p class="hint">Soliq imtiyozi: tekshirish talab qilinishi mumkin. Moddiy yordam turini ro‘yxatdan tanlang.</p>
-    <div class="payroll-footer"><span>Jami: {{ total_count }} ta xodim</span>
-      <span class="payroll-legend"><span class="legend-auto"></span> Avtomatik
-        <span class="legend-manual"></span> Qo‘lda</span>
-      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button></div>
+    <p class="payroll-note warn">{% tip "Soliq imtiyozi: tekshirish talab etiladi" "warn" %} <span>Soliq imtiyozi: tekshirish talab etiladi</span></p>
+    {% include 'hr/payroll/_foot.html' with save=1 %}
   </form>
 </section>
+<style>
+  .aid-table [hidden] { display: none !important; }
+  .aid-table td.cell-off .aid-dash { color: var(--fa-gray-500); }
+</style>
+<script>
+(function () {
+  function toggle(td, off) {
+    if (!td) { return; }
+    var dash = td.querySelector('.aid-dash'), ctl = td.querySelector('.aid-ctl');
+    if (dash) { dash.hidden = !off; }
+    if (ctl) {
+      ctl.hidden = off;
+      ctl.querySelectorAll('input,select').forEach(function (el) { el.disabled = off; });
+    }
+    td.classList.toggle('cell-off', off);
+  }
+  function sync(tr) {
+    var base = tr.querySelector('select[name$="__base"]');
+    if (!base) { return; }
+    var exact = (base.value || '').charAt(0) === '3';
+    toggle(tr.querySelector('[data-aid="method"]'), exact);
+    toggle(tr.querySelector('[data-aid="coeff"]'), exact);
+    var sum = tr.querySelector('[data-aid="sum"]');
+    if (sum) {
+      var auto = sum.querySelector('.aid-auto'), ctl = sum.querySelector('.aid-ctl');
+      if (auto) { auto.hidden = exact; }
+      if (ctl) {
+        ctl.hidden = !exact;
+        ctl.querySelectorAll('input,select').forEach(function (el) { el.disabled = !exact; });
+      }
+      sum.classList.toggle('cell-auto', !exact);
+    }
+  }
+  function syncAll() { document.querySelectorAll('.aid-table tbody tr').forEach(sync); }
+  document.addEventListener('change', function (ev) {
+    if (ev.target.matches && ev.target.matches('.aid-table select[name$="__base"]')) { sync(ev.target.closest('tr')); }
+  });
+  document.addEventListener('click', function (ev) {
+    if (ev.target.closest && ev.target.closest('[data-row-add]')) { setTimeout(syncAll, 0); }
+  });
+  document.addEventListener('DOMContentLoaded', syncAll);
+})();
+</script>
 {% endblock %}

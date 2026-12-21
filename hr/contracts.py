@@ -368,8 +368,8 @@ def apply_step(key: str, post, d: dict, form_type: int) -> list[str]:
         _check_date(d['date'], 'Shartnoma tuzilgan sana', errors)
 
     elif key in ('general', 'general_seasonal'):
-        for name in ('department', 'position', 'stavka', 'start_date'):
-            d[name] = _s(post, name)
+        # department, position and stavka stay on the seat; posted copies are ignored.
+        d['start_date'] = _s(post, 'start_date')
         d['add_word'] = post.get('add_word') == 'on'
         d['basis'] = _s(post, 'basis')
         if not d['department']:
@@ -797,41 +797,49 @@ def _fmt_money_lat(value):
 def build_hire_order_blocks(*, org, number, order_date, city, employee, workplace, contract_number, contract_date, start_date, stavka, salary_text, basis):
     director = org['director']
     return [
+        {'t': 'meta', 'l': org['name'], 'r': f'STIR: {org.get("tin", "")}'},
         {'t': 'title', 'x': f'BUYRUQ № {number}'},
         {'t': 'meta', 'l': city, 'r': f'{order_date}'},
-        {'t': 'h', 'x': 'Xodimni ishga qabul qilish to‘g‘risida'},
-        {
-            't': 'p',
-            'x': (
-                f'{org["name"]} direktori {director} nomidan. Mehnat shartnomasi № {contract_number} '
-                f'({contract_date}) asosida {employee.full_name} (JShShIR: {employee.pinfl or "—"}) '
-                f'{start_date} sanadan boshlab {workplace.department.name_uz} bo‘limiga '
-                f'{workplace.title_uz} lavozimiga {stavka} stavkada ishga qabul qilinsin.'
-            ),
-        },
-        {'t': 'p', 'x': f'Ish haqi: {salary_text}.'},
-        {'t': 'p', 'x': f'Asos: {basis}.'},
+        {'t': 'h', 'x': 'Ishga qabul qilish to‘g‘risida'},
+        {'t': 'p', 'x': f'Asos: mehnat shartnomasi № {contract_number}, {contract_date}.'},
+        {'t': 'p', 'x': f'F.I.Sh.: {employee.full_name}'},
+        {'t': 'p', 'x': f'JShShIR: {employee.pinfl or "—"}'},
+        {'t': 'p', 'x': f'Bo‘lim: {workplace.department.name_uz}'},
+        {'t': 'p', 'x': f'Lavozim: {workplace.title_uz}'},
+        {'t': 'p', 'x': f'Stavka: {stavka}'},
+        {'t': 'p', 'x': f'Oklad / tarif: {salary_text}'},
+        {'t': 'p', 'x': f'Ish boshlanish sanasi: {start_date}'},
+        {'t': 'p', 'x': f'{employee.full_name} {start_date} sanadan boshlab ishga qabul qilinsin.'},
+        {'t': 'p', 'x': f'Asos hujjat: {basis}.'},
         {'t': 'sign', 'x': f'Rahbar: {director}'},
+        {'t': 'sign', 'x': 'Buyruq bilan tanishdim: ____________________ (xodim imzosi, sana)'},
     ]
 
 
 def build_dismiss_order_blocks(*, org, number, order_date, city, employee, workplace, dismissed_at, reason):
     director = org['director']
     return [
+        {'t': 'meta', 'l': org['name'], 'r': f'STIR: {org.get("tin", "")}'},
         {'t': 'title', 'x': f'BUYRUQ № {number}'},
         {'t': 'meta', 'l': city, 'r': f'{order_date}'},
         {'t': 'h', 'x': 'Mehnat shartnomasini bekor qilish (ishdan bo‘shatish) to‘g‘risida'},
+        {'t': 'p', 'x': f'Asos: {reason}.'},
+        {'t': 'p', 'x': f'F.I.Sh.: {employee.full_name}'},
+        {'t': 'p', 'x': f'JShShIR: {employee.pinfl or "—"}'},
+        {'t': 'p', 'x': f'Bo‘lim: {workplace.department.name_uz}'},
+        {'t': 'p', 'x': f'Lavozim: {workplace.title_uz}'},
+        {'t': 'p', 'x': f'Stavka: {workplace.stavka:.2f}'},
+        {'t': 'p', 'x': f'Oxirgi ish kuni: {dismissed_at}'},
+        {'t': 'p', 'x': f'Asos (modda): {reason}'},
         {
             't': 'p',
             'x': (
-                f'{org["name"]} direktori {director} nomidan. {employee.full_name} '
-                f'(JShShIR: {employee.pinfl or "—"}), {workplace.department.name_uz} bo‘limining '
-                f'{workplace.title_uz} lavozimida ishlovchi xodim bilan tuzilgan mehnat shartnomasi '
+                f'{employee.full_name} bilan tuzilgan mehnat shartnomasi '
                 f'{dismissed_at} sanadan boshlab bekor qilinsin.'
             ),
         },
-        {'t': 'p', 'x': f'Asos: {reason}'},
         {'t': 'sign', 'x': f'Rahbar: {director}'},
+        {'t': 'sign', 'x': 'Buyruq bilan tanishdim: ____________________ (xodim imzosi, sana)'},
     ]
 
 

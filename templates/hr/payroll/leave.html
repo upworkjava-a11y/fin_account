@@ -1,4 +1,5 @@
 {% extends 'base_app.html' %}
+{% load hr_extras %}
 {% block title %}Mehnat ta’tili — {{ t.brand }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t.mod_hr }}</h1>
@@ -6,40 +7,50 @@
 {% include 'hr/payroll/_chrome.html' %}
 <section class="panel-card payroll-panel">
   {% include 'hr/payroll/_table_head.html' with title="Mehnat ta’tili" %}
+  <p class="payroll-note"><span>Ma’lumotlar tanlangan oy holatida saqlanadi</span></p>
   <form method="post">{% csrf_token %}
     <input type="hidden" name="action" value="save_rows">
     <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
     <input type="hidden" name="section" value="leave">
     <div class="hr-table-scroll"><table class="data-table payroll-table">
-      <thead><tr>
-        <th>T/R</th><th>Xodim nomi</th><th>Bo‘lim</th><th>Lavozimi</th><th>JShShIR</th>
-        <th>O‘rtacha oylik</th><th>O‘rtacha kunlik</th>
-        <th>Asosiy ta’til</th><th>Imtiyozli (soni)</th><th>Imtiyozli (nomi)</th>
-        <th>Qo‘shimcha ta’til</th><th>Jami kunlar</th><th>Jami summa</th><th>Koeffitsiyent summasi</th>
-      </tr></thead>
+      <thead>
+        <tr>
+          {% include 'hr/payroll/_prefix_th.html' with rs=2 %}
+          <th rowspan="2">O‘rtacha oylik daromad</th>
+          <th rowspan="2">O‘rtacha kunlik daromad</th>
+          <th rowspan="2"><span>Asosiy mehnat ta’tili kunlari</span><span class="pen">✎</span></th>
+          <th class="grp" colspan="2">Imtiyozli mehnat ta’tili kunlari</th>
+          <th rowspan="2"><span>Qo‘shimcha mehnat ta’tili kunlari</span><span class="pen">✎</span></th>
+          <th class="grp" colspan="2">Jami ta’til kunlari</th>
+          <th rowspan="2"><span>Qo‘shimcha koeffitsiyent summasi (agar mavjud bo‘lsa)</span><span class="pen">✎</span>{% tip "Qo‘shimcha koeffitsiyent bo‘yicha qo‘shimcha summa (so‘mda). Qo‘lda kiritiladi va jami ta’til summasiga qo‘shiladi." %}</th>
+        </tr>
+        <tr>
+          <th><span>soni</span><span class="pen">✎</span></th>
+          <th><span>nomi</span><span class="pen">✎</span></th>
+          <th><span>soni</span>{% tip "Avtomatik: asosiy + imtiyozli + qo‘shimcha ta’til kunlari." %}</th>
+          <th><span>summasi</span>{% tip "Avtomatik: jami kunlar × o‘rtacha kunlik daromad + koeffitsiyent summasi." %}</th>
+        </tr>
+      </thead>
       <tbody>
         {% for item in lined %}
+        {% with lv=item.r.leave %}
         <tr>
-          <td>{{ forloop.counter }}</td>
-          <td class="cell-auto">{{ item.snap.full_name }}</td>
-          <td class="cell-auto">{{ item.snap.department_name }}</td>
-          <td class="cell-auto">{{ item.snap.position }}</td>
-          <td class="cell-auto">{{ item.snap.pinfl }}</td>
-          <td class="cell-auto">{{ item.v.avg_monthly }}</td>
-          <td class="cell-auto">{{ item.v.avg_daily }}</td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_main_days" value="{{ item.v.main_days }}"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_privilege_days" value="{{ item.v.privilege_days }}"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_privilege_name" value="{{ item.v.privilege_name }}"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_extra_days" value="{{ item.v.extra_days }}"></td>
-          <td class="cell-auto">{{ item.v.total_days }}</td>
-          <td class="cell-auto">{{ item.v.total_sum }}</td>
-          <td class="cell-auto">{{ item.v.coeff_sum }}</td>
+          {% include 'hr/payroll/_prefix_td.html' %}
+          <td class="cell-auto num">{{ lv.avg_monthly|mny }}</td>
+          <td class="cell-auto num">{{ lv.avg_daily|mny2 }}</td>
+          <td>{% ename item.id 'main_days' as nm %}{% minput nm lv.main_days|qty 'w-sm' %}</td>
+          <td>{% ename item.id 'priv_days' as nm %}{% minput nm lv.priv_days|qty 'w-sm' %}</td>
+          <td>{% ename item.id 'priv_name' as nm %}{% minput nm lv.priv_name 'w-lg' %}</td>
+          <td>{% ename item.id 'extra_days' as nm %}{% minput nm lv.extra_days|qty 'w-sm' %}</td>
+          <td class="cell-auto num">{{ lv.total_days|qty }}</td>
+          <td class="cell-auto num">{{ lv.total_sum|mny2 }}</td>
+          <td>{% ename item.id 'coeff_sum' as nm %}{% minput nm lv.coeff_sum|qty 'w-md' %}</td>
         </tr>
+        {% endwith %}
         {% empty %}<tr><td colspan="14">Xodimlar yo‘q.</td></tr>{% endfor %}
       </tbody>
     </table></div>
-    <div class="payroll-footer"><span>Jami: {{ total_count }} ta xodim</span>
-      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button></div>
+    {% include 'hr/payroll/_foot.html' with save=1 %}
   </form>
 </section>
 {% endblock %}

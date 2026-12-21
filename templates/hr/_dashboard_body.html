@@ -1,0 +1,222 @@
+{% load hr_extras %}{# Everything below the HR tabs. Returned alone for ?partial=1. Reads: d, years, year, scope, scopes, compare_all, approved_only, unit_id, emp_id, unit_options, q, compare_label. #}
+<div class="dash-scopes">
+  {% for key, label in scopes %}
+  <a class="dash-scope{% if scope == key %} active{% endif %}" data-scope="{{ key }}"
+     href="?scope={{ key }}&amp;year={{ year }}&amp;compare={% if compare_all %}all{% else %}one{% endif %}{% if approved_only %}&amp;approved=1{% endif %}">
+    {% if key == 'company' %}{% icon 'building-2' 20 %}{% elif key == 'division' %}{% icon 'boxes' 20 %}{% elif key == 'dept' %}{% icon 'files' 20 %}{% else %}{% icon 'user' 20 %}{% endif %}<span>{{ label }}</span>
+  </a>
+  {% endfor %}
+</div>
+
+<form method="get" class="dash-filters" id="dashFilters">
+  <input type="hidden" name="scope" value="{{ scope }}">
+  <label><span>Yil</span>
+    <select name="year">
+      {% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}
+    </select>
+  </label>
+  <label><span>Taqqoslash</span>
+    <select name="compare">
+      <option value="all"{% if compare_all %} selected{% endif %}>{{ compare_label }}</option>
+      <option value="one"{% if not compare_all %} selected{% endif %}>Faqat tanlangan yil</option>
+    </select>
+  </label>
+  <label class="dash-check"><input type="checkbox" name="approved" value="1"{% if approved_only %} checked{% endif %}><span>Faqat tasdiqlangan oylar</span></label>
+
+  {% if scope == 'division' or scope == 'dept' %}
+  <label>{% if scope == 'division' %}<span>Bo‘linma:</span>{% else %}<span>Bo‘lim:</span>{% endif %}
+    <select name="unit">
+      {% if unit_id %}<option value="{{ unit_id }}" selected hidden>{% firstof d.unit_name '—' %}</option>{% endif %}
+      {% for u in unit_options %}<option value="{{ u.id }}"{% if u.id == unit_id %} selected{% endif %}>{{ u.name_uz }}</option>{% endfor %}
+    </select>
+  </label>
+  {% elif scope == 'employee' %}
+  <input type="search" name="q" value="{{ q }}" placeholder="Xodimni qidirish…">
+  <label>
+    <select name="emp">
+      <option value="">Xodimni tanlang</option>
+      {% for e in d.employees %}<option value="{{ e.id }}"{% if e.id == emp_id %} selected{% endif %}>{{ e.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="btn btn-outline btn-sm" type="submit">Qidirish</button>
+  {% endif %}
+
+  <a class="btn btn-outline btn-sm dash-export"
+     href="?scope={{ scope }}&amp;year={{ year }}&amp;compare={% if compare_all %}all{% else %}one{% endif %}{% if approved_only %}&amp;approved=1{% endif %}{% if unit_id %}&amp;unit={{ unit_id }}{% endif %}{% if emp_id %}&amp;emp={{ emp_id }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}&amp;export=1">{% icon 'download' 16 %}<span>Excelga eksport qilish</span></a>
+</form>
+
+<div class="dash-info">{% icon 'info' 16 %}<span>Tanlangan kesimga qarab ma’lumotlar yangilanadi.</span></div>
+
+<h2 class="dash-title">
+  {% if scope == 'employee' %}
+    {% if emp_id %}
+      {% for e in d.employees %}{% if e.id == emp_id %}<span class="dt-unit">Xodim:</span> <span>{{ e.name }}</span>{% endif %}{% endfor %}<span class="dt-fb">{{ d.title }}</span>
+    {% else %}<span>Xodimlar</span>{% endif %}
+  {% elif scope == 'division' or scope == 'dept' %}
+    {% if unit_id %}
+      {% if d.unit_name %}<span class="dt-unit">«{{ d.unit_name }}»</span> <span>kesimida</span>
+      {% else %}{% for u in unit_options %}{% if u.id == unit_id %}<span class="dt-unit">«{{ u.name_uz }}»</span> <span>kesimida</span>{% endif %}{% endfor %}<span class="dt-fb">{{ d.title }}</span>{% endif %}
+    {% else %}<span>Bo‘linma tanlanmagan</span>{% endif %}
+  {% else %}
+    <span>Korxona kesimida</span>
+  {% endif %}
+  <span class="dt-tail"><span>·</span> <span>{{ year }}</span><span>-yil</span></span>
+</h2>
+
+{% if d.estimated %}
+<div class="dash-info dash-estimated">{% icon 'triangle-alert' 16 %}<span>Tasdiqlanmagan oylar soni:</span> <strong>{{ d.unapproved_count }}</strong> <span>— ko‘rsatkichlar taxminiy.</span></div>
+{% endif %}
+
+{% if scope == 'employee' %}
+{% if d.employees %}
+<div class="dash-card dash-table-card">
+  <h3><span>Xodimlar</span></h3>
+  <div class="hr-table-scroll"><table class="data-table dash-table">
+    <thead><tr>
+      <th>Tabel №</th><th>Xodim nomi</th><th>Bo‘lim nomi</th><th>Lavozimi</th><th>Oylar</th><th>Yillik daromad</th><th>O‘rtacha oylik</th>
+    </tr></thead>
+    <tbody>
+      {% for e in d.employees %}
+      <tr class="dash-row{% if e.id == emp_id %} is-active{% endif %}"
+          data-href="?scope=employee&amp;emp={{ e.id }}&amp;year={{ year }}&amp;compare={% if compare_all %}all{% else %}one{% endif %}{% if approved_only %}&amp;approved=1{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">
+        <td>{{ e.tabel|default_if_none:'' }}</td>
+        <td><a class="dash-link" href="?scope=employee&amp;emp={{ e.id }}&amp;year={{ year }}&amp;compare={% if compare_all %}all{% else %}one{% endif %}{% if approved_only %}&amp;approved=1{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{{ e.name }}</a></td>
+        <td>{{ e.dept }}</td>
+        <td>{{ e.position }}</td>
+        <td class="num">{{ e.months }}</td>
+        <td class="num">{{ e.jami|mny }}</td>
+        <td class="num">{{ e.avg|mny }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% elif not d.has_data %}
+<div class="dash-empty">Ma’lumot yo‘q</div>
+{% endif %}
+{% endif %}
+
+{% if d.has_data %}
+<div class="dash-kpis">
+  {% for k, label, val, is_count in d.kpis %}
+  <div class="dash-kpi{% if d.estimated %} warn{% endif %}">
+    <div class="k-label">{% if k == 'jami' %}{% icon 'banknote' 18 %}{% elif k == 'bonus' %}{% icon 'sparkles' 18 %}{% elif k == 'leave' %}{% icon 'calendar' 18 %}{% elif k == 'aid' %}{% icon 'wallet' 18 %}{% elif k == 'mand' %}{% icon 'arrow-down-left' 18 %}{% elif k == 'app' %}{% icon 'file-text' 18 %}{% elif k == 'jshds' %}{% icon 'percent' 18 %}{% elif k == 'inps' %}{% icon 'scale' 18 %}{% elif k == 'yait' %}{% icon 'building-2' 18 %}{% elif k == 'paid' %}{% icon 'circle-check' 18 %}{% elif k == 'avg' %}{% icon 'user' 18 %}{% elif k == 'headcount' %}{% icon 'users' 18 %}{% else %}{% icon 'chart-line' 18 %}{% endif %}<span>{{ label }}</span></div>
+    <div class="k-val">{% if is_count %}{{ val|qty }}{% else %}{{ val|mny }}{% endif %}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="dash-grid">
+  <div class="dash-card">
+    <h3>{% icon 'chart-line' 18 %}<span>Ish haqi dinamikasi</span></h3>
+    {{ d.chart_line }}
+  </div>
+  <div class="dash-card">
+    <h3>{% icon 'truck' 18 %}<span>Xizmat safari</span></h3>
+    <div class="dash-small-kpis">
+      <div class="dash-kpi"><div class="k-label"><span>Safarlar soni</span></div><div class="k-val">{{ d.trip.count|qty }}</div></div>
+      <div class="dash-kpi"><div class="k-label"><span>Safar kunlari</span></div><div class="k-val">{{ d.trip.days|qty }}</div></div>
+      <div class="dash-kpi"><div class="k-label"><span>Jami safar xarajatlari</span></div><div class="k-val">{{ d.trip.total|mny }}</div></div>
+    </div>
+    <h4 class="dash-sub"><span>Safar xarajatlari taqqoslash</span> <span>({% if compare_all %}{{ compare_label }}{% else %}{{ year }}{% endif %})</span></h4>
+    {{ d.chart_trips }}
+  </div>
+</div>
+
+<details class="dash-more">
+  <summary>{% icon 'chevron-down' 16 %}<span>Qo‘shimcha ko‘rsatkichlar</span></summary>
+  {% if d.kpis_extra %}
+  <div class="dash-kpis dash-kpis-extra">
+    {% for k, label, val, is_count in d.kpis_extra %}
+    <div class="dash-kpi{% if d.estimated %} warn{% endif %}">
+      <div class="k-label"><span>{{ label }}</span></div>
+      <div class="k-val">{{ val|mny }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="dash-grid dash-grid-extra">
+    <div class="dash-card">
+      <h3>{% icon 'users' 18 %}<span>Xodimlar soni dinamikasi</span></h3>
+      {{ d.chart_headcount }}
+    </div>
+    <div class="dash-card">
+      <h3>{% icon 'sparkles' 18 %}<span>Ustama va mukofot nisbati</span></h3>
+      <div class="dash-small-kpis dash-two">
+        {% for label, val in d.bonus_mix %}
+        <div class="dash-kpi"><div class="k-label"><span>{{ label }}</span></div><div class="k-val">{{ val|mny }}</div></div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</details>
+
+{% if d.units %}
+<div class="dash-card dash-table-card">
+  <h3><span>{% if d.unit_note %}{{ d.unit_note }}{% else %}Bo‘linmalar{% endif %}</span></h3>
+  <div class="hr-table-scroll"><table class="data-table dash-table">
+    <thead><tr>
+      <th>Bo‘linma / bo‘lim</th><th>Xodimlar</th><th>Daromad</th><th>O‘rtacha oylik</th><th>Ustama+mukofot</th><th>Ushlanma</th><th>Soliq (JShDS+YAIT)</th>
+    </tr></thead>
+    <tbody>
+      {% for u in d.units %}
+      <tr class="dash-row"
+          data-href="?scope={% if scope == 'dept' %}dept{% else %}division{% endif %}&amp;unit={{ u.id }}&amp;year={{ year }}&amp;compare={% if compare_all %}all{% else %}one{% endif %}{% if approved_only %}&amp;approved=1{% endif %}">
+        <td><a class="dash-link" href="?scope={% if scope == 'dept' %}dept{% else %}division{% endif %}&amp;unit={{ u.id }}&amp;year={{ year }}&amp;compare={% if compare_all %}all{% else %}one{% endif %}{% if approved_only %}&amp;approved=1{% endif %}">{{ u.name }}</a></td>
+        <td class="num">{{ u.headcount }}</td>
+        <td class="num">{{ u.jami|mny }}</td>
+        <td class="num">{{ u.avg|mny }}</td>
+        <td class="num">{{ u.bonus|mny }}</td>
+        <td class="num">{{ u.deduct|mny }}</td>
+        <td class="num">{{ u.tax|mny }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+
+{% if scope == 'employee' and d.panel %}
+<div class="dash-card dash-table-card">
+  <h3>{% icon 'calendar' 18 %}<span>Yil bo‘yicha oylar</span></h3>
+  <div class="dash-small-kpis dash-four">
+    <div class="dash-kpi"><div class="k-label"><span>O‘rtacha oylik</span></div><div class="k-val">{{ d.panel.total.avg|mny }}</div></div>
+    <div class="dash-kpi"><div class="k-label"><span>Ta’til kunlari</span></div><div class="k-val">{{ d.panel.total.leave_days|qty }}</div></div>
+    <div class="dash-kpi"><div class="k-label"><span>VML kunlari</span></div><div class="k-val">{{ d.panel.total.sick_days|qty }}</div></div>
+    <div class="dash-kpi"><div class="k-label"><span>Safarlar soni</span></div><div class="k-val">{{ d.panel.total.trips }}</div></div>
+  </div>
+  <div class="hr-table-scroll"><table class="data-table dash-table">
+    <thead><tr>
+      <th>Oy</th><th>Tabel asosidagi maosh</th><th>Ta’til</th><th>VML/nafaqa</th><th>Xizmat safari</th>
+      <th>Ustama/mukofot</th><th>Moddiy yordam</th><th>Jami hisoblangan daromad</th><th>JShDS</th>
+      <th>Ushlanmalar</th><th>Qo‘liga</th><th>To‘langan summa</th><th>Korxona qarzi</th><th>Xodim qarzi</th>
+    </tr></thead>
+    <tbody>
+      {% for row in d.panel.rows %}
+      <tr{% if not row.r %} class="dash-off"{% endif %}>
+        <td>{{ row.name }}</td>
+        {% if row.r %}
+        <td class="num">{{ row.tabel|mny }}</td><td class="num">{{ row.leave|mny }}</td><td class="num">{{ row.sick|mny }}</td>
+        <td class="num">{{ row.trip|mny }}</td><td class="num">{{ row.bonus|mny }}</td><td class="num">{{ row.aid|mny }}</td>
+        <td class="num"><strong>{{ row.jami|mny }}</strong></td><td class="num">{{ row.jshds|mny }}</td><td class="num">{{ row.deduct|mny }}</td>
+        <td class="num">{{ row.net|mny }}</td><td class="num">{{ row.paid|mny }}</td>
+        <td class="num">{{ row.close_company|mny }}</td><td class="num">{{ row.close_employee|mny }}</td>
+        {% else %}
+        <td class="num" colspan="13">—</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+      <tr class="payroll-totals">
+        <td>Jami</td>
+        <td class="num">{{ d.panel.total.tabel|mny }}</td><td class="num">{{ d.panel.total.leave|mny }}</td><td class="num">{{ d.panel.total.sick|mny }}</td>
+        <td class="num">{{ d.panel.total.trip|mny }}</td><td class="num">{{ d.panel.total.bonus|mny }}</td><td class="num">{{ d.panel.total.aid|mny }}</td>
+        <td class="num"><strong>{{ d.panel.total.jami|mny }}</strong></td><td class="num">{{ d.panel.total.jshds|mny }}</td><td class="num">{{ d.panel.total.deduct|mny }}</td>
+        <td class="num">{{ d.panel.total.net|mny }}</td><td class="num">{{ d.panel.total.paid|mny }}</td><td></td><td></td>
+      </tr>
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+{% elif scope != 'employee' %}
+<div class="dash-empty">Ma’lumot yo‘q</div>
+{% endif %}

@@ -1,75 +1,197 @@
 {% extends 'base_app.html' %}
+{% load hr_extras %}
 {% block title %}Maosh jami hisobi — {{ t.brand }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t.mod_hr }}</h1>
 <p class="page-sub">{{ t.hr_module_sub }}</p>
 {% include 'hr/payroll/_chrome.html' %}
 <section class="panel-card payroll-panel">
-  {% include 'hr/payroll/_table_head.html' with title="Maosh jami hisobi" %}
-  <form method="post">
+  {% include 'hr/payroll/_table_head.html' with title="Maosh jami hisobi" no_template=1 show_export=1 %}
+  <form method="post" id="summaryForm">
     {% csrf_token %}
     <input type="hidden" name="action" value="save_rows">
     <input type="hidden" name="year" value="{{ year }}">
     <input type="hidden" name="month" value="{{ month }}">
     <input type="hidden" name="section" value="summary">
     <div class="hr-table-scroll">
-      <table class="data-table payroll-table">
+      <table class="data-table payroll-table payroll-summary">
         <thead>
           <tr>
-            <th>T/R</th><th>Xodim nomi</th><th>Bo‘lim nomi</th><th>Lavozimi</th><th>JShShIR</th>
-            <th>Boshlang‘ich qarz</th><th>Tabel asosidagi maosh</th><th>Ta’til</th><th>VML/nafaqa</th>
-            <th>Xizmat safari</th><th>Ustama/mukofot</th><th>Moddiy yordam</th><th>Bo‘nak</th>
-            <th>Jami hisoblangan daromad</th><th>JShDS %</th><th>JShDS</th><th>INPS</th>
-            <th>Boshqa ushlanmalar</th><th class="col-pay">To‘lovga</th><th>Oy oxiri qarz</th><th>To‘langan summa</th>
+            {% include 'hr/payroll/_prefix_th.html' with rs=2 %}
+            <th class="grp" colspan="2">Oy boshiga</th>
+            <th rowspan="2">Tabel bo‘yicha hisoblangan ish haqi</th>
+            <th rowspan="2">Mehnat ta’tili</th>
+            <th rowspan="2">Vaqtincha mehnatga layoqatsizlik</th>
+            <th rowspan="2">Xizmat safari to‘lovi</th>
+            <th rowspan="2">Ustamalar va mukofotlar</th>
+            <th rowspan="2">Moddiy yordam</th>
+            <th rowspan="2">Avans va bo‘nak to‘lovlar</th>
+            <th rowspan="2">Jami hisoblangan daromad</th>
+            <th rowspan="2">Daromad solig‘i stavkasi (%)</th>
+            <th rowspan="2">Daromad solig‘i summasi</th>
+            <th rowspan="2">INPS summasi {% tip "Majburiy INPS JShDS tarkibida — qayta ushlanmaydi." %}</th>
+            <th rowspan="2">Maoshdan ushlanmalar</th>
+            <th rowspan="2">Xodim qo‘liga hisoblangan maosh</th>
+            <th class="grp" colspan="2">Oy oxiriga</th>
+            <th rowspan="2">To‘langan summa <span class="pen">✎</span></th>
+            <th class="grp grp-info" colspan="2">YAIT</th>
+          </tr>
+          <tr>
+            <th>Korxona qarzi</th><th>Xodim qarzi</th>
+            <th>Korxona qarzi</th><th>Xodim qarzi</th>
+            <th class="grp-info">YAIT stavkasi (%)</th><th class="grp-info">YAIT summasi</th>
           </tr>
         </thead>
         <tbody>
           {% for item in lined %}
-          <tr>
-            <td>{{ forloop.counter }}</td>
-            <td>{{ item.snap.full_name|default:item.row.employee.full_name }}</td>
-            <td>{{ item.snap.department_name|default:item.row.employee.workplace.department.name_uz }}</td>
-            <td>{{ item.snap.position|default:item.row.employee.workplace.title_uz }}</td>
-            <td>{{ item.snap.pinfl|default:item.row.employee.pinfl }}</td>
-            <td class="cell-auto">{{ item.v.opening_debt }}</td>
-            <td class="cell-auto">{{ item.v.base_salary }}</td>
-            <td class="cell-auto">{{ item.v.leave_pay }}</td>
-            <td class="cell-auto">{{ item.v.sick_pay }}</td>
-            <td class="cell-auto">{{ item.v.trip_pay }}</td>
-            <td class="cell-auto">{{ item.v.bonus }}</td>
-            <td class="cell-auto">{{ item.v.aid }}</td>
-            <td class="cell-auto">{{ item.v.advance }}</td>
-            <td class="cell-auto">{{ item.v.total_income }}</td>
-            <td class="cell-auto">{{ item.v.jshds_pct }}</td>
-            <td class="cell-auto">{{ item.v.jshds }}</td>
-            <td class="cell-auto">{{ item.v.inps }}</td>
-            <td class="cell-auto">{{ item.v.other_deduct }}</td>
-            <td class="cell-auto col-pay">{{ item.v.to_pay }}</td>
-            <td class="cell-auto">{{ item.v.closing_debt }}</td>
-            <td><input class="cell-manual" name="row_{{ item.row.pk }}_paid" value="{{ item.v.paid }}"></td>
+          {% with s=item.r.summary %}
+          <tr data-emp="{{ item.id }}">
+            {% include 'hr/payroll/_prefix_td.html' %}
+            <td class="cell-auto num">{{ s.opening_company|mny }}</td>
+            <td class="cell-auto num">{{ s.opening_employee|mny }}</td>
+            <td class="cell-auto num">{{ s.tabel|mny }}</td>
+            <td class="cell-auto num">{{ s.leave|mny }}</td>
+            <td class="cell-auto num">{{ s.sick|mny }}</td>
+            <td class="cell-auto num">{{ s.trip|mny }}</td>
+            <td class="cell-auto num">{{ s.bonus|mny }}</td>
+            <td class="cell-auto num">{{ s.aid|mny }}</td>
+            <td class="cell-auto num">{{ s.advance|mny }}</td>
+            <td class="cell-auto num"><b>{{ s.jami|mny }}</b></td>
+            <td class="cell-auto num">{{ s.jshds_rate|pct }}%</td>
+            <td class="cell-auto num">{{ s.jshds|mny }}</td>
+            <td class="cell-auto num">{{ s.inps|mny }}</td>
+            <td class="cell-auto num">{{ s.deduct|mny }}</td>
+            <td class="cell-auto num col-pay"><b>{{ s.net|mny }}</b></td>
+            <td class="cell-auto num">{{ s.close_company|mny }}</td>
+            <td class="cell-auto num">{{ s.close_employee|mny }}</td>
+            <td>{% ename item.id 'paid' as nm %}{% minput nm s.paid|inp 'w-md' placeholder='0' %}</td>
+            <td class="cell-auto cell-info num">{{ s.yait_rate|pct }}%</td>
+            <td class="cell-auto cell-info num">{{ s.yait|mny }}</td>
           </tr>
+          {% endwith %}
           {% empty %}
-          <tr><td colspan="21">Xodimlar yo‘q.</td></tr>
+          <tr><td colspan="25">Xodimlar yo‘q.</td></tr>
           {% endfor %}
           {% if lined %}
           <tr class="payroll-totals">
             <td colspan="5">Jami</td>
+            <td class="num">{{ totals.opening_company|mny }}</td>
+            <td class="num">{{ totals.opening_employee|mny }}</td>
+            <td class="num">{{ totals.tabel|mny }}</td>
+            <td class="num">{{ totals.leave|mny }}</td>
+            <td class="num">{{ totals.sick|mny }}</td>
+            <td class="num">{{ totals.trip|mny }}</td>
+            <td class="num">{{ totals.bonus|mny }}</td>
+            <td class="num">{{ totals.aid|mny }}</td>
+            <td class="num">{{ totals.advance|mny }}</td>
+            <td class="num">{{ totals.jami|mny }}</td>
             <td></td>
-            <td>{{ totals.base_salary }}</td><td>{{ totals.leave_pay }}</td><td>{{ totals.sick_pay }}</td>
-            <td>{{ totals.trip_pay }}</td><td>{{ totals.bonus }}</td><td>{{ totals.aid }}</td><td>{{ totals.advance }}</td>
-            <td>{{ totals.total_income }}</td><td></td><td>{{ totals.jshds }}</td><td>{{ totals.inps }}</td>
-            <td>{{ totals.other_deduct }}</td><td class="col-pay">{{ totals.to_pay }}</td><td></td><td>{{ totals.paid }}</td>
+            <td class="num">{{ totals.jshds|mny }}</td>
+            <td class="num">{{ totals.inps|mny }}</td>
+            <td class="num">{{ totals.deduct|mny }}</td>
+            <td class="num col-pay">{{ totals.net|mny }}</td>
+            <td class="num">{{ totals.close_company|mny }}</td>
+            <td class="num">{{ totals.close_employee|mny }}</td>
+            <td class="num">{{ totals.paid|mny }}</td>
+            <td></td>
+            <td class="num">{{ totals.yait|mny }}</td>
           </tr>
           {% endif %}
         </tbody>
       </table>
     </div>
-    <div class="payroll-footer">
-      <span>Jami: {{ total_count }} ta xodim</span>
-      <span class="payroll-legend"><span class="legend-auto"></span> Avtomatik ma’lumotlar
-        <span class="legend-manual"></span> Qo‘lda kiritiladigan maydonlar</span>
-      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button>
+    <p class="payroll-note">Summalar so‘mda.</p>
+    {% include 'hr/payroll/_foot.html' with save=1 %}
+  </form>
+
+  <div class="payroll-approve-bar">
+    <div class="payroll-status-legend">
+      <b>Maosh statusi (oylar)</b>
+      <span><i class="dot ms-approved"></i><span>Tasdiqlangan</span></span>
+      <span><i class="dot ms-overdue"></i><span>Muddati o‘tgan</span></span>
+      <span><i class="dot ms-pending"></i><span>Tasdiqlash kutilmoqda</span></span>
+      <span><i class="dot ms-future"></i><span>Muddati kelmagan</span></span>
+    </div>
+    <div class="payroll-approve-actions">
+      {% if locked %}
+        {% if can_unapprove %}
+          <button type="button" class="btn btn-outline btn-sm" data-open-dialog="unapproveDialog">Tasdiqlashni bekor qilish</button>
+        {% endif %}
+      {% elif month_status == 'future' %}
+        <button type="button" class="btn btn-primary" disabled>Tasdiqlash</button>
+      {% else %}
+        <a class="btn btn-primary" href="{{ confirm_url }}">Tasdiqlash</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if audit %}
+  <div class="payroll-audit">
+    <h3>Tasdiqlash tarixi</h3>
+    <ul>
+      {% for a in audit %}
+        <li><b>{{ a.action }}</b> · {{ a.by }} · {{ a.at|date:"d.m.Y H:i" }}{% if a.reason %} · {{ a.reason }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</section>
+
+{% if confirm %}
+<dialog class="payroll-dialog" id="approveDialog" data-autoopen="1">
+  <div class="dlg-head"><span>Oyni tasdiqlash</span> · <span>{{ month_name }}</span> <span>{{ year }}</span></div>
+  <div class="dlg-body">
+    {% if confirm_errors %}
+      <b>Tasdiqlashdan oldin tuzatish kerak:</b>
+      <ul class="errs">{% for e in confirm_errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if confirm_warnings %}
+      <b>Ogohlantirishlar:</b>
+      <ul class="warns">{% for w in confirm_warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+    {% endif %}
+    <table class="kv">
+      <tr><td>Jami hisoblangan daromad</td><td>{{ confirm_totals.jami|mny }}</td></tr>
+      <tr><td>Daromad solig‘i summasi</td><td>{{ confirm_totals.jshds|mny }}</td></tr>
+      <tr><td>Maoshdan ushlanmalar</td><td>{{ confirm_totals.deduct|mny }}</td></tr>
+      <tr><td>Xodim qo‘liga hisoblangan maosh</td><td>{{ confirm_totals.net|mny }}</td></tr>
+      <tr><td>To‘langan summa</td><td>{{ confirm_totals.paid|mny }}</td></tr>
+      <tr><td>Oy oxiriga korxona qarzi</td><td>{{ confirm_totals.close_company|mny }}</td></tr>
+      <tr><td>Oy oxiriga xodim qarzi</td><td>{{ confirm_totals.close_employee|mny }}</td></tr>
+    </table>
+  </div>
+  <div class="dlg-foot">
+    <button type="button" class="btn btn-outline" data-close-dialog>Yopish</button>
+    {% if not confirm_errors %}
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="approve">
+      <input type="hidden" name="year" value="{{ year }}">
+      <input type="hidden" name="month" value="{{ month }}">
+      <input type="hidden" name="section" value="summary">
+      <button class="btn btn-primary" type="submit">Tasdiqlash</button>
+    </form>
+    {% endif %}
+  </div>
+</dialog>
+{% endif %}
+
+{% if locked and can_unapprove %}
+<dialog class="payroll-dialog" id="unapproveDialog">
+  <form method="post">{% csrf_token %}
+    <div class="dlg-head"><span>Tasdiqlashni bekor qilish</span></div>
+    <div class="dlg-body">
+      <label><span>Bekor qilish sababi</span>
+        <textarea name="reason" rows="3" required style="width:100%"></textarea>
+      </label>
+    </div>
+    <div class="dlg-foot">
+      <input type="hidden" name="action" value="unapprove">
+      <input type="hidden" name="year" value="{{ year }}">
+      <input type="hidden" name="month" value="{{ month }}">
+      <input type="hidden" name="section" value="summary">
+      <button type="button" class="btn btn-outline" data-close-dialog>Yopish</button>
+      <button class="btn btn-primary" type="submit">Tasdiqlashni bekor qilish</button>
     </div>
   </form>
-</section>
+</dialog>
+{% endif %}
 {% endblock %}

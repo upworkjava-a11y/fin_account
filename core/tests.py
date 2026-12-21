@@ -59,7 +59,6 @@ class ReadOnlyPagesTests(TestCase):
             '/app/inventory/movements/',
             '/app/assets/depreciation/',
             '/app/hr/archive/',
-            '/app/hr/payroll/',
         ]:
             with self.subTest(url=url):
                 self.assertEqual(client.post(url, {'x': '1'}).status_code, 405)

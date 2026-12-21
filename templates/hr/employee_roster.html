@@ -1,0 +1,62 @@
+{% extends 'base_app.html' %}
+{% block title %}Barcha xodimlar — {{ t.brand }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/_hr_mode_tabs.html' %}
+<p><a class="hr-back" href="{% url 'hr_employees' %}">← {{ t.hr_back }}</a></p>
+
+<section class="panel-card">
+  <div class="hr-panel-head">
+    <h3>Barcha xodimlar</h3>
+    <a class="btn btn-outline btn-sm" href="?export=1{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if dept_id %}&amp;dept={{ dept_id }}{% endif %}">Excelga eksport</a>
+  </div>
+  <form method="get" class="hr-roster-filters">
+    <input type="search" name="q" value="{{ q }}" placeholder="F.I.Sh. yoki JShShIR">
+    <select name="dept">
+      <option value="">Barcha bo‘limlar</option>
+      {% for d in departments %}
+        <option value="{{ d.id }}" {% if dept_id == d.id|stringformat:"s" %}selected{% endif %}>{{ d.label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-primary btn-sm" type="submit">Izlash</button>
+  </form>
+  <div class="hr-table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>№</th><th>F.I.Sh.</th><th>JShShIR</th><th>Bo‘lim</th><th>Lavozim</th>
+          <th>Stavka</th><th>Oklad</th><th>Ishga qabul sanasi</th><th>Telefon</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in rows %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td>{{ e.full_name }}</td>
+          <td>{{ e.pinfl }}</td>
+          <td>{{ e.dept_label }}</td>
+          <td>{{ e.workplace.title_uz }}</td>
+          <td>{{ e.workplace.stavka_display }}</td>
+          <td>{{ e.workplace.salary_display }}</td>
+          <td>{% if e.hired_at %}{{ e.hired_at|date:"d.m.Y" }}{% else %}—{% endif %}</td>
+          <td>{{ e.phone|default:"—" }}</td>
+          <td><a class="btn btn-outline btn-sm" href="{% url 'hr_employee_card' e.id %}">Ko‘rish</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10">Faol xodimlar yo‘q.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">Faqat tasdiqlangan (faol) xodimlar. Vakant ish o‘rinlari kiritilmagan.</p>
+  <p class="muted">Jami: {{ total }}</p>
+  {% if page.has_other_pages %}
+  <p class="hr-roster-filters">
+    {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if dept_id %}&amp;dept={{ dept_id }}{% endif %}">Oldingi</a>{% endif %}
+    <span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?page={{ page.next_page_number }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if dept_id %}&amp;dept={{ dept_id }}{% endif %}">Keyingi</a>{% endif %}
+  </p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -15,7 +15,7 @@ from .i18n_labels import resolve_lang
 
 HR_PREFIX = '/app/hr/'
 TEXT_NODE_RE = re.compile(r'>([^<>]+)<')
-ATTR_RE = re.compile(r'\b(placeholder|title|aria-label)="([^"]*)"')
+ATTR_RE = re.compile(r'\b(placeholder|title|aria-label|data-tip)="([^"]*)"')
 
 
 REQUIRED_MESSAGE = 'Maydon bo‘sh qolishi mumkin emas.'
@@ -60,3 +60,4 @@ class HrTextMiddleware(MiddlewareMixin):
         )
         response.content = html.encode(charset)
         return response
+

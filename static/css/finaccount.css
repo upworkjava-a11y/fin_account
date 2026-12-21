@@ -999,11 +999,43 @@ button, input, select { font: inherit; }
   gap: 0.75rem 1rem;
   align-items: end;
 }
+.hr-toolbar { display: flex; gap: 0.5rem; margin: 0 0 0.75rem; flex-wrap: wrap; }
+.hr-search[hidden] { display: none; }
 .hr-split {
   display: grid;
-  grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
   gap: 1rem;
+  align-items: stretch;
+  min-height: calc(100vh - 280px);
 }
+.hr-depts, .hr-seats { min-width: 0; display: flex; flex-direction: column; }
+.hr-depts .hr-table-scroll, .hr-seats .hr-table-scroll { flex: 1; overflow: auto; max-height: calc(100vh - 320px); }
+.hr-seat-table { min-width: 0; width: 100%; }
+.hr-sticky-actions, #deptTable .hr-row-actions, #deptTable th:last-child { position: sticky; right: 0; background: #fff; z-index: 1; }
+#deptTable { width: max-content; min-width: 100%; }
+#deptTable .hr-row-actions { white-space: nowrap; }
+.hr-tree-cell { position: relative; padding-left: calc(1rem + var(--tree-depth, 0) * 1.35rem); }
+.hr-guide { position: absolute; top: 0; bottom: 0; left: calc(1.15rem + var(--guide, 0) * 1.35rem); width: 0.85rem; pointer-events: none; }
+.hr-guide::before { content: ""; position: absolute; left: 0.35rem; top: 0; bottom: 0; border-left: 1px solid #c5d0e0; }
+.hr-guide-end::before { bottom: 50%; }
+.hr-guide-branch::after, .hr-guide-end::after { content: ""; position: absolute; left: 0.35rem; top: 50%; width: 0.7rem; border-top: 1px solid #c5d0e0; }
+.hr-tree-toggle, .hr-tree-spacer { display: inline-block; width: 1.1rem; border: 0; background: none; cursor: pointer; color: var(--fa-navy); padding: 0; }
+.hr-kind { margin-left: 0.35rem; color: var(--fa-gray-600); font-weight: 600; }
+.hr-folder { display: inline-block; width: 0.85rem; height: 0.7rem; margin-right: 0.25rem; border: 1.5px solid var(--fa-navy); border-radius: 1px; vertical-align: -1px; position: relative; }
+.hr-folder::before { content: ""; position: absolute; left: -1.5px; top: -4px; width: 0.4rem; height: 3px; background: var(--fa-navy); }
+.hr-folder.is-main { border-color: var(--fa-primary); background: var(--fa-primary); }
+.hr-folder.is-main::before { background: var(--fa-primary-400); }
+#deptTable a.hr-folder-main { color: var(--fa-primary-700); font-weight: 600; }
+.hr-row-actions .hr-signed-upload { display: inline-flex; gap: 0.35rem; align-items: center; flex-wrap: nowrap; }
+.emp-panel .data-table td.hr-row-actions { flex-wrap: wrap; white-space: normal; }
+.emp-panel .hr-docs-table td.hr-row-actions { flex-wrap: wrap; white-space: nowrap; max-width: 36rem; }
+.emp-panel .hr-docs-table a.btn-sm:has(> .fa-icon),
+.emp-panel .hr-docs-table button.btn-sm:has(> .fa-icon) { width: auto; padding: 0 0.7rem; gap: 0.3rem; }
+.hr-file-pick { position: relative; display: inline-flex; }
+.hr-file-pick input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; }
+.hr-file-name { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fa-gray-600); font-size: 0.75rem; }
+.hr-roster-filters { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.hr-roster-filters input, .hr-roster-filters select { min-height: 2.2rem; border: 1px solid var(--fa-border); border-radius: 10px; padding: 0 0.6rem; }
 .hr-panel-head {
   display: flex;
   justify-content: space-between;
@@ -1382,6 +1414,9 @@ label.hr-radio {
 .hr-check input { width: auto; padding: 0; margin: 0; accent-color: var(--fa-primary); }
 .hr-table-scroll { overflow-x: auto; }
 .hr-table-scroll .data-table th, .hr-table-scroll .data-table td { white-space: nowrap; }
+.hr-depts .hr-table-scroll .data-table th,
+.hr-depts .hr-table-scroll .data-table td { white-space: normal; }
+.hr-depts .hr-table-scroll .data-table td.hr-row-actions { white-space: nowrap; }
 .hr-seats { min-width: 0; }
 .ec-banner { display: grid; gap: 0.25rem; background: #fff; border: 1px solid var(--fa-border); border-radius: 12px; padding: 0.85rem 1.1rem; margin: 0.5rem 0 1rem; }
 .ec-banner strong { color: var(--fa-primary); font-size: 1rem; }
@@ -1487,6 +1522,8 @@ label.hr-radio {
 .payroll-archive-months { list-style: none; padding: 0.5rem 0 0; margin: 0; display: grid; gap: 0.35rem; }
 .payroll-archive-months li { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
 .hr-dept-count { margin-left: 0.4rem; background: var(--fa-primary-50); color: var(--fa-primary-700); border-radius: 999px; padding: 0.05rem 0.45rem; font-size: 0.72rem; }
+.hr-seat-split { display: block; font-weight: 500; margin-top: 0.1rem; }
+.hr-seat-title { font-size: 0.85rem; font-weight: 500; }
 .ec-kelishish-wrap { display: inline-grid; justify-items: center; gap: 0.15rem; }
 .ec-jarayonda { color: var(--fa-danger-text); font-weight: 700; font-size: 0.75rem; }
 .ec-actions-kelishish { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-start; }

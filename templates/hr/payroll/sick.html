@@ -1,4 +1,5 @@
 {% extends 'base_app.html' %}
+{% load hr_extras %}
 {% block title %}Vaqtincha mehnatga layoqatsizlik — {{ t.brand }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t.mod_hr }}</h1>
@@ -6,70 +7,105 @@
 {% include 'hr/payroll/_chrome.html' %}
 <section class="panel-card payroll-panel">
   {% include 'hr/payroll/_table_head.html' with title="Vaqtincha mehnatga layoqatsizlik" %}
-  <form method="post" enctype="multipart/form-data">{% csrf_token %}
-    <input type="hidden" name="action" value="save_rows">
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}<input type="hidden" name="action" value="save_rows">
     <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
     <input type="hidden" name="section" value="sick">
     <div class="hr-table-scroll"><table class="data-table payroll-table">
       <thead><tr>
-        <th>T/R</th><th>Xodim</th><th>Bo‘lim</th><th>Lavozim</th><th>JShShIR</th>
-        <th>Sug‘urta staji (oy)</th><th>O‘rtacha oylik</th><th>O‘rtacha kunlik</th>
-        <th>Kasallik varaqasi №</th><th>Boshlangan</th><th>Tugagan</th>
-        <th>Kalendar kunlari</th><th>Nafaqa kunlari</th><th>Imtiyoz</th><th>%</th>
+        {% include 'hr/payroll/_prefix_th.html' with rs=1 %}
+        <th><span>Sug‘urta staji (oy)</span>{% tip "Sug‘urta staji xodim kartochkasidagi tasdiqlangan ma’lumotlar asosida olinadi." %}</th>
+        <th>O‘rtacha oylik maosh<br><small>(so‘m)</small></th>
+        <th>O‘rtacha kunlik maosh<br><small>(so‘m)</small></th>
+        <th>Kasallik varaqasi raqami</th>
+        <th>Kasallik boshlangan sana</th>
+        <th>Kasallik tugagan sana</th>
+        <th>Kasallikning kalendar kunlari</th>
+        <th>Nafaqa hisoblanadigan kunlar</th>
+        <th>Imtiyozli toifa</th>
+        <th>Nafaqa hisoblash foizi (%)</th>
         <th>Kasallik varaqasi (PDF)</th>
-        <th>Ish beruvchi</th><th>Davlat jamg‘armasi</th><th>Jami nafaqa</th>
+        <th>Ish beruvchi hisobidan<br><small>(so‘m)</small></th>
+        <th>Davlat jamg‘armasi hisobidan<br><small>(so‘m)</small></th>
+        <th>Jami kasallik nafaqasi<br><small>(so‘m)</small></th>
+        <th>Yil boshidan jami kasallik kunlari<br><small>(kun)</small></th>
       </tr></thead>
       <tbody>
         {% for item in lined %}
-        <tr>
-          <td>{{ forloop.counter }}</td>
-          <td class="cell-auto">{{ item.snap.full_name }}</td>
-          <td class="cell-auto">{{ item.snap.department_name }}</td>
-          <td class="cell-auto">{{ item.snap.position }}</td>
-          <td class="cell-auto">{{ item.snap.pinfl }}</td>
-          <td class="cell-auto">{{ item.v.insurance_months }}</td>
-          <td class="cell-auto">{{ item.v.avg_monthly }}</td>
-          <td class="cell-auto">{{ item.v.avg_daily }}</td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_sheet_number" value="{{ item.v.sheet_number }}"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_start" value="{{ item.v.start }}"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_end" value="{{ item.v.end }}"></td>
-          <td class="cell-auto">{{ item.v.calendar_days }}</td>
-          <td class="cell-auto">{{ item.v.benefit_days }}</td>
-          <td class="cell-auto">{{ item.v.privilege }}</td>
-          <td class="cell-auto">{{ item.v.percent }}</td>
-          <td class="sick-pdf-cell">
+        {% for ln in item.lines %}
+        <tr data-emp="{{ item.id }}">
+          {% if forloop.first %}
+          <td class="sticky-a" data-prefix rowspan="{{ item.n }}">{{ forloop.parentloop.counter }}</td>
+          <td class="sticky-b cell-auto" data-prefix rowspan="{{ item.n }}">{{ item.snap.full_name }}</td>
+          <td class="cell-auto" data-prefix rowspan="{{ item.n }}">{{ item.snap.department_name }}</td>
+          <td class="cell-auto" data-prefix rowspan="{{ item.n }}">{{ item.snap.position }}</td>
+          <td class="cell-auto" data-prefix rowspan="{{ item.n }}">{{ item.snap.pinfl }}</td>
+          <td class="cell-auto num" data-prefix rowspan="{{ item.n }}">{{ item.r.sick.staj_months|qty }}</td>
+          <td class="cell-auto num" data-prefix rowspan="{{ item.n }}">{{ item.r.sick.avg_monthly|mny2 }}</td>
+          <td class="cell-auto num" data-prefix rowspan="{{ item.n }}">{{ item.r.sick.avg_daily|mny2 }}</td>
+          {% endif %}
+          {% ename item.id 'number' group='sick' i=ln.i as nm_number %}
+          {% ename item.id 'start' group='sick' i=ln.i as nm_start %}
+          {% ename item.id 'end' group='sick' i=ln.i as nm_end %}
+          {% ename item.id 'privilege' group='sick' i=ln.i as nm_priv %}
+          <td>{% minput nm_number ln.a.number 'w-md' %}</td>
+          <td>{% if locked %}{{ ln.a.start|dmy|default:'—' }}{% else %}{% minput nm_start ln.a.start|iso 'w-md' 'date' %}{% endif %}</td>
+          <td>{% if locked %}{{ ln.a.end|dmy|default:'—' }}{% else %}{% minput nm_end ln.a.end|iso 'w-md' 'date' %}{% endif %}</td>
+          <td class="cell-auto num" data-clear>{{ ln.a.cal_days|qty }}</td>
+          <td class="cell-auto num" data-clear>{{ ln.a.benefit_days|qty }}</td>
+          <td>{% mselect nm_priv ln.a.privilege sick_privileges 'w-lg' False %}</td>
+          <td class="cell-auto num" data-clear>{% if ln.a.ok %}{{ ln.a.pct|pct }}{% else %}—{% endif %}</td>
+          {% if forloop.first %}
+          <td class="sick-pdf-cell" data-prefix rowspan="{{ item.n }}">
             <div class="sick-pdf-actions">
+              {% if not locked %}
               <label class="btn btn-outline btn-sm sick-attach-btn">
-                {% icon 'paperclip' %}Biriktirish
-                <input type="file" name="row_{{ item.row.pk }}_attachment" accept=".pdf,application/pdf" hidden>
+                {% icon 'paperclip' %}<span>Biriktirish</span>
+                <input type="file" name="e{{ item.id }}__attachment" accept=".pdf,application/pdf" hidden>
               </label>
-              {% if item.row.attachment %}
-                <a class="sick-pdf-icon" href="{% url 'hr_payroll_attachment' item.row.pk %}" title="Yuklab olish">{% icon 'download' %}</a>
-                <a class="sick-pdf-icon" href="{% url 'hr_payroll_attachment_view' item.row.pk %}" target="_blank" rel="noopener" title="Ko‘rish">{% icon 'eye' %}</a>
-                <span class="sick-pdf-name" title="{{ item.row.attachment.name }}">PDF</span>
+              {% endif %}
+              {% if item.att %}
+                <a class="sick-pdf-icon" href="{% url 'hr_payroll_attachment' item.att.pk %}" title="Yuklab olish">{% icon 'download' %}</a>
+                <a class="sick-pdf-icon" href="{% url 'hr_payroll_attachment_view' item.att.pk %}" target="_blank" rel="noopener" title="Ko‘rish">{% icon 'eye' %}</a>
+                {% if not locked %}<button type="submit" class="sick-pdf-icon" form="clr-{{ item.att.pk }}" title="Olib tashlash">{% icon 'trash-2' %}</button>{% endif %}
               {% endif %}
             </div>
-            <span class="sick-file-name" data-for="row_{{ item.row.pk }}_attachment"></span>
+            <span class="sick-file-name"></span>
           </td>
-          <td class="cell-auto">{{ item.v.employer_share }}</td>
-          <td class="cell-auto">{{ item.v.state_share }}</td>
-          <td class="cell-auto">{{ item.v.total }}</td>
+          {% endif %}
+          <td class="cell-auto num" data-clear>{{ ln.a.employer|mny2 }}</td>
+          <td class="cell-auto num" data-clear>{{ ln.a.state|mny2 }}</td>
+          <td class="cell-auto num" data-clear><b>{{ ln.a.total|mny2 }}</b></td>
+          {% if forloop.first %}
+          <td class="cell-auto num" data-prefix rowspan="{{ item.n }}">
+            <span>{{ item.r.sick.ytd_days|qty }}</span>
+            {% if not locked %}<button type="button" class="slot-add" data-row-add="{{ item.id }}" title="+ qator">+</button>{% endif %}
+          </td>
+          {% endif %}
         </tr>
-        {% empty %}<tr><td colspan="19">Xodimlar yo‘q.</td></tr>{% endfor %}
+        {% endfor %}
+        {% empty %}<tr><td colspan="21">Xodimlar yo‘q.</td></tr>{% endfor %}
       </tbody>
     </table></div>
-    <p class="hint">Sug‘urta staji xodim kartochkasidan olinadi. Kasallik varaqasini PDF qilib biriktiring, so‘ng Saqlash.</p>
-    <div class="payroll-footer"><span>Jami: {{ total_count }} ta xodim</span>
-      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button></div>
+    <p class="payroll-note"><span>Sug‘urta staji xodim kartochkasidagi tasdiqlangan ma’lumotlar asosida olinadi.</span></p>
+    {% include 'hr/payroll/_foot.html' with save=1 %}
   </form>
+  {% if not locked %}{% for item in lined %}{% if item.att %}
+  <form method="post" id="clr-{{ item.att.pk }}" class="inline-form">
+    {% csrf_token %}<input type="hidden" name="action" value="clear_attachment">
+    <input type="hidden" name="row_id" value="{{ item.att.pk }}">
+    <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="section" value="sick">
+  </form>
+  {% endif %}{% endfor %}{% endif %}
 </section>
 <script>
 (function () {
-  document.querySelectorAll('.sick-attach-btn input[type=file]').forEach(input => {
-    input.addEventListener('change', () => {
-      const label = input.closest('td')?.querySelector('.sick-file-name');
-      if (label) label.textContent = input.files?.[0]?.name || '';
-    });
+  document.addEventListener('change', function (ev) {
+    var input = ev.target;
+    if (!input.matches || !input.matches('.sick-attach-btn input[type=file]')) { return; }
+    var label = input.closest('td') && input.closest('td').querySelector('.sick-file-name');
+    if (label) { label.textContent = (input.files && input.files[0]) ? input.files[0].name : ''; }
   });
 })();
 </script>

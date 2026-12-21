@@ -1,0 +1,96 @@
+{% extends 'base_app.html' %}
+{% load static %}
+{% block title %}HR dashboard — {{ t.brand }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/payroll.css' %}?v=hr6c">
+<script src="{% static 'js/payroll.js' %}?v=hr6c" defer></script>
+<h1 class="page-title">{{ t.mod_hr }}</h1>
+<p class="page-sub">{{ t.hr_module_sub }}</p>
+{% include 'hr/_hr_mode_tabs.html' %}
+
+<div id="dashBody">{% include 'hr/_dashboard_body.html' %}</div>
+
+<style>
+  #dashBody.is-loading { opacity: 0.55; pointer-events: none; transition: opacity 0.15s; }
+  #dashBody .dash-scope .fa-icon { flex: none; }
+  #dashBody .dash-card h3 .fa-icon, #dashBody .dash-kpi .fa-icon, #dashBody .dash-card h4 .fa-icon { width: 1.15rem; height: 1.15rem; flex: none; }
+  #dashBody svg.dash-svg { width: 100%; height: auto; display: block; }
+  #dashBody .dash-filters select, #dashBody .dash-filters input[type="search"] { min-height: 2.2rem; border: 1px solid var(--fa-border); border-radius: 10px; padding: 0 0.6rem; background: #fff; }
+  #dashBody .dash-filters .dash-export { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4rem; }
+  #dashBody .dash-check { font-weight: 500; }
+  #dashBody .dash-info { display: flex; align-items: center; gap: 0.5rem; }
+  #dashBody .dash-estimated { background: var(--fa-warning-bg, #fff6e0); color: var(--fa-warning-text); }
+  #dashBody .dash-title { margin: 0.5rem 0 0.2rem; color: var(--fa-navy); font-size: 1.5rem; }
+  #dashBody .dash-title .dt-fb { display: none; }
+  #dashBody .dash-title:not(:has(.dt-unit)) .dt-fb { display: inline; }
+  #dashBody .dash-title:has(.dt-fb):not(:has(.dt-unit)) .dt-tail { display: none; }
+  #dashBody .dash-kpi .k-label { gap: 0.4rem; }
+  #dashBody .dash-kpi .k-label .fa-icon { flex: none; color: var(--fa-primary); }
+  #dashBody .dash-card h3 { display: flex; align-items: center; gap: 0.5rem; }
+  #dashBody .dash-card h3 .fa-icon { color: var(--fa-primary); }
+  #dashBody .dash-sub { margin: 0.4rem 0; color: var(--fa-navy); font-size: 0.9rem; }
+  #dashBody .dash-small-kpis.dash-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #dashBody .dash-small-kpis.dash-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #dashBody .dash-table-card { margin-top: 1rem; }
+  #dashBody .dash-table th, #dashBody .dash-table td { white-space: nowrap; }
+  #dashBody .dash-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  #dashBody .dash-row { cursor: pointer; }
+  #dashBody .dash-row:hover, #dashBody .dash-row.is-active { background: var(--fa-primary-50, #eef4ff); }
+  #dashBody .dash-off td { color: var(--fa-muted); }
+  #dashBody .dash-link { color: var(--fa-navy); font-weight: 600; text-decoration: none; }
+  #dashBody .dash-kpis-extra .dash-kpi { background: var(--fa-gray-50, #f8fafc); }
+</style>
+
+<script>
+(function () {
+  var body = document.getElementById('dashBody');
+  if (!body || !window.fetch || !window.URL) { return; }
+
+  function load(href, push) {
+    var url = new URL(href, window.location.href);
+    var shown = url.href;
+    url.searchParams.set('partial', '1');
+    body.classList.add('is-loading');
+    fetch(url.href, { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
+      .then(function (r) {
+        if (!r.ok || r.redirected) { throw new Error('bad response'); }
+        return r.text();
+      })
+      .then(function (html) {
+        body.innerHTML = html;
+        body.classList.remove('is-loading');
+        if (push) { window.history.pushState({ dash: 1 }, '', shown); }
+      })
+      .catch(function () { window.location.href = shown; });
+  }
+
+  body.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
+    var link = e.target.closest('a.dash-scope, a.dash-link');
+    if (link && body.contains(link)) {
+      e.preventDefault();
+      load(link.getAttribute('href'), true);
+      return;
+    }
+    var row = e.target.closest('tr[data-href]');
+    if (row && body.contains(row) && !e.target.closest('a, button, input, select')) {
+      load(row.getAttribute('data-href'), true);
+    }
+  });
+
+  function submitForm(form) {
+    var params = new URLSearchParams(new FormData(form));
+    load('?' + params.toString(), true);
+  }
+  body.addEventListener('change', function (e) {
+    var form = e.target.closest('#dashFilters');
+    if (form && e.target.type !== 'search') { submitForm(form); }
+  });
+  body.addEventListener('submit', function (e) {
+    var form = e.target.closest('#dashFilters');
+    if (form) { e.preventDefault(); submitForm(form); }
+  });
+  window.addEventListener('popstate', function () { load(window.location.href, false); });
+})();
+</script>
+{% endblock %}

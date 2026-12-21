@@ -36,6 +36,7 @@
     <span>{{ t.hr_dept }}: <strong>{{ workplace.department.name_uz }}</strong></span>
     <span>{{ t.hr_employee }}: <strong>{{ candidate }}</strong></span>
   </p>
+  {% if restore_note %}<p class="flash">{{ restore_note }}</p>{% endif %}
   {% if errors %}
     <ul class="form-errors">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
   {% endif %}
@@ -84,6 +85,16 @@
           <input name="stavka" value="{{ form.stavka }}" required>
         </div>
       </div>
+    </section>
+
+    <section class="hr-subcard">
+      <h3>Ishga qabul qilish buyrug‘i (avtomatik shakllanadi)</h3>
+      <p class="hint">Buyruq raqami shartnoma raqami bilan bir xil taklif qilinadi. Kerak bo‘lsa o‘zgartiring.</p>
+      <p><strong>{{ workplace.department.name_uz }}</strong> · {{ workplace.title_uz }} · stavka {{ workplace.stavka_display }}</p>
+      <p>
+        <a class="btn btn-outline btn-sm" id="orderPdf" href="{% url 'hr_hire_order_pdf' workplace.id %}?number={{ form.order_number|urlencode }}&amp;contract={{ form.contract_number|urlencode }}&amp;date={{ form.order_date|urlencode }}">PDF yuklab olish</a>
+      </p>
+      <p class="hint">Imzolangan nusxani saqlagandan keyin xodim kartochkasidagi buyruq qatoridan yuklash mumkin.</p>
     </section>
 
     <section class="hr-subcard">
@@ -143,6 +154,24 @@
   orderDate.addEventListener('input', checkDates);
   form.addEventListener('submit', (e) => { if (!checkDates()) e.preventDefault(); });
   syncEnd();
+  const contractNumber = form.querySelector('[name="contract_number"]');
+  const orderNumber = form.querySelector('[name="order_number"]');
+  const orderPdf = document.getElementById('orderPdf');
+  let orderTouched = orderNumber && contractNumber && orderNumber.value !== contractNumber.value;
+  if (orderNumber) orderNumber.addEventListener('input', () => { orderTouched = true; });
+  if (contractNumber) contractNumber.addEventListener('input', () => {
+    if (!orderTouched && orderNumber) orderNumber.value = contractNumber.value;
+  });
+  if (orderPdf) {
+    form.addEventListener('input', () => {
+      const q = new URLSearchParams({
+        number: orderNumber.value,
+        contract: contractNumber.value,
+        date: orderDate.value,
+      });
+      orderPdf.href = orderPdf.href.split('?')[0] + '?' + q.toString();
+    });
+  }
 })();
 </script>
 <script src="{% static 'js/dateselect.js' %}"></script>

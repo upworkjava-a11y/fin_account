@@ -1,8 +1,11 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/payroll.css' %}?v=hr6c">
+<script src="{% static 'js/payroll.js' %}?v=hr6c" defer></script>
 {% include 'hr/_hr_mode_tabs.html' %}
 
 <div class="payroll-toolbar">
   <form method="get" class="payroll-year-form" id="payrollYearForm">
-    <label class="payroll-year-label">Yil
+    <label class="payroll-year-label"><span>Yil</span>
       <select name="year" onchange="this.form.submit()">
         {% for y in years %}
           <option value="{{ y }}" {% if not archive_mode and year == y %}selected{% endif %}>{{ y }}</option>
@@ -12,6 +15,7 @@
     </label>
     {% if not archive_mode %}
       <input type="hidden" name="section" value="{{ section }}">
+      <input type="hidden" name="month" value="{{ month }}">
       {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
       {% if dept_id %}<input type="hidden" name="dept" value="{{ dept_id }}">{% endif %}
     {% endif %}
@@ -19,8 +23,8 @@
 
   {% if not archive_mode %}
   <div class="payroll-months">
-    {% for m, name in months %}
-      <a class="payroll-month {% if m == month %}active{% endif %}"
+    {% for m, name, status in months %}
+      <a class="payroll-month ms-{{ status }} {% if m == month %}active{% endif %}"
          href="?year={{ year }}&month={{ m }}&section={{ section }}{% if q %}&q={{ q }}{% endif %}{% if dept_id %}&dept={{ dept_id }}{% endif %}">{{ name }}</a>
     {% endfor %}
   </div>
@@ -33,3 +37,8 @@
   </div>
   {% endif %}
 </div>
+
+{% if not archive_mode %}
+  {% if locked %}<div class="payroll-banner locked">Oy tasdiqlangan</div>{% endif %}
+  {% if no_work and section != 'calendar' %}<div class="payroll-banner no-work">Korxonada shu oyda ish bo‘lmadi</div>{% endif %}
+{% endif %}

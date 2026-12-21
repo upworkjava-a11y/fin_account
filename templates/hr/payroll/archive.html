@@ -4,22 +4,60 @@
 <h1 class="page-title">{{ t.mod_hr }}</h1>
 <p class="page-sub">{{ t.hr_module_sub }}</p>
 {% include 'hr/payroll/_chrome.html' %}
-<section class="panel-card payroll-panel">
-  <h2>Arxivlangan hisob-kitoblar</h2>
-  <p class="hint">2024-yildan oldingi davrlar (korxona boshlangan oydan).</p>
+<section class="panel-card payroll-panel payroll-archive">
+  <div class="arch-head">
+    <span class="arch-head-ico">{% icon 'briefcase' 26 %}</span>
+    <div>
+      <h2>Arxivlangan hisob-kitoblar</h2>
+      <p class="hint"><span>{{ archive_before }}</span><span>-yildan oldingi davrlar</span></p>
+    </div>
+  </div>
+
   {% for y, pack in archives %}
-  <details class="payroll-archive-year" {% if forloop.first %}open{% endif %}>
-    <summary>{{ y }}-yil {% if pack.zip %}<a class="btn btn-outline btn-sm" href="{% url 'hr_payroll_archive_dl' pack.zip.id %}">Yillik ZIPni yuklab olish</a>{% endif %}</summary>
-    <ul class="payroll-archive-months">
-      {% for f in pack.months %}
-      <li>{{ f.title }} <a class="btn btn-outline btn-sm" href="{% url 'hr_payroll_archive_dl' f.id %}">Yuklab olish</a></li>
-      {% empty %}
-      <li>Fayllar yo‘q</li>
-      {% endfor %}
-    </ul>
+  <details class="payroll-archive-year"{% if forloop.first %} open{% endif %}>
+    <summary>
+      <span class="arch-mark" aria-hidden="true"></span>
+      <span class="arch-zip-ico">{% icon 'archive' 20 %}</span>
+      <strong class="arch-year">{{ y }}</strong>
+      <span class="zip-name">{% icon 'file-text' 15 %}{{ pack.zip }}</span>
+      <a class="btn btn-outline btn-sm" href="{% url 'hr_payroll_archive_zip' y %}">{% icon 'download' 15 %}<span>Yillik ZIPni yuklab olish</span></a>
+    </summary>
+    <table class="arch-table">
+      <thead>
+        <tr><th>Oy</th><th>Excel fayli</th><th>Amal</th></tr>
+      </thead>
+      <tbody>
+        {% for m, name, fname in pack.months %}
+        <tr>
+          <td>{{ name }}</td>
+          <td class="arch-file">{% icon 'file-spreadsheet' 15 %}{{ fname }}</td>
+          <td><a class="btn btn-outline btn-sm" href="{% url 'hr_payroll_archive_month' y m %}">{% icon 'download' 15 %}<span>Yuklab olish</span></a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </details>
   {% empty %}
-  <p>Arxiv fayllari yo‘q.</p>
+  <p class="arch-empty">Arxivda fayl yo‘q</p>
   {% endfor %}
 </section>
+
+<style>
+  .payroll-archive .arch-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+  .payroll-archive .arch-head-ico { display: inline-flex; color: var(--fa-navy); }
+  .payroll-archive .arch-head h2 { margin: 0; color: var(--fa-navy); }
+  .payroll-archive .arch-head .hint { margin: 0; color: var(--fa-muted); font-size: 0.85rem; }
+  .payroll-archive-year { border: 1px solid var(--fa-border); border-radius: 12px; background: #fff; padding: 0.55rem 0.9rem; margin-bottom: 0.6rem; }
+  .payroll-archive-year > summary { display: flex; align-items: center; gap: 0.75rem; cursor: pointer; list-style: none; }
+  .payroll-archive-year > summary::-webkit-details-marker { display: none; }
+  .payroll-archive-year .arch-mark::before { content: '+'; font-size: 1.3rem; font-weight: 700; color: var(--fa-primary); }
+  .payroll-archive-year[open] > summary .arch-mark::before { content: '\2013'; }
+  .payroll-archive-year .arch-mark { width: 1.2rem; text-align: center; }
+  .payroll-archive-year .arch-year { color: var(--fa-navy); font-size: 1.05rem; }
+  .payroll-archive-year .arch-zip-ico { display: inline-flex; color: var(--fa-primary); }
+  .payroll-archive-year .zip-name { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .payroll-archive-year .arch-table thead th { background: var(--fa-gray-50, #f3f6fb); color: var(--fa-navy); font-weight: 700; font-size: 0.85rem; }
+  .payroll-archive-year .arch-file { display: flex; align-items: center; gap: 0.4rem; color: var(--fa-gray-700, #334155); }
+  .payroll-archive .arch-empty { padding: 1.2rem; text-align: center; color: var(--fa-muted); }
+</style>
 {% endblock %}

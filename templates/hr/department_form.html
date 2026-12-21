@@ -16,10 +16,10 @@
     <div class="form-group">
       <label>{{ t.hr_parent_dept }} *</label>
       <select name="parent_id" required>
-        {% for d in parents %}
-          <option value="{% if d.is_none %}none{% else %}{{ d.id }}{% endif %}"
-            {% if d.is_none and form.parent_id == 'none' %}selected{% elif not d.is_none and form.parent_id == d.id|stringformat:"s" %}selected{% endif %}>
-            {{ d.name_uz }}
+        {% for d in parent_options %}
+          <option value="{{ d.value }}"
+            {% if d.value == form.parent_id %}selected{% endif %}>
+            {{ d.label }}
           </option>
         {% endfor %}
       </select>

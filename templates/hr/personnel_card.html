@@ -5,15 +5,19 @@
 <p class="page-sub">{{ t.hr_module_sub }}</p>
 {% include 'hr/_hr_mode_tabs.html' %}
 
-<form class="hr-search panel-card" method="get">
-  <h3 class="hr-section-title">{{ t.hr_search }}</h3>
+<div class="hr-toolbar">
+  <button class="btn btn-outline btn-sm" type="button" id="searchToggle">{{ t.hr_search }}</button>
+  <a class="btn btn-outline btn-sm" href="{% url 'hr_employee_roster' %}">Barcha xodimlar</a>
+</div>
+
+<form class="hr-search panel-card{% if search_open %} is-open{% endif %}" method="get" id="hrSearch"{% if not search_open %} hidden{% endif %}>
   <div class="hr-search-grid">
     <div class="form-group">
       <label>{{ t.hr_dept }}</label>
       <select name="filter_dept">
         <option value="">{{ t.hr_all }}</option>
         {% for d in departments %}
-          <option value="{{ d.id }}" {% if filters.filter_dept == d.id|stringformat:"s" %}selected{% endif %}>{{ d.name_uz }}</option>
+          <option value="{{ d.id }}" {% if filters.filter_dept == d.id|stringformat:"s" %}selected{% endif %}>{% if current_lang == 'ru' and d.name_ru %}{{ d.name_ru }}{% else %}{{ d.name_uz }}{% endif %}</option>
         {% endfor %}
       </select>
     </div>
@@ -31,12 +35,12 @@
       <input name="pinfl" value="{{ filters.pinfl }}" maxlength="14" placeholder="JShShIRni kiriting">
     </div>
     <div class="form-group">
-      <label>{{ t.hr_first_name }}</label>
-      <input name="first_name" value="{{ filters.first_name }}" placeholder="Ismni kiriting">
-    </div>
-    <div class="form-group">
       <label>{{ t.hr_last_name }}</label>
       <input name="last_name" value="{{ filters.last_name }}" placeholder="Familiyani kiriting">
+    </div>
+    <div class="form-group">
+      <label>{{ t.hr_first_name }}</label>
+      <input name="first_name" value="{{ filters.first_name }}" placeholder="Ismni kiriting">
     </div>
     <div class="form-group">
       <label>{{ t.hr_middle_name }}</label>
@@ -61,31 +65,54 @@
         <tr>
           <th>#</th>
           <th>{{ t.hr_dept_name }}</th>
-          <th>{{ t.hr_emp_count }}</th>
+          <th>{{ t.hr_seat_count }}</th>
           <th>{{ t.hr_actions }}</th>
         </tr>
       </thead>
       <tbody>
         {% for row in dept_tree %}
         {% with d=row.dept %}
-        <tr class="{% if selected_dept and selected_dept.id == d.id %}is-selected{% endif %}" data-dept-name="{{ d.name_uz }}">
+        <tr class="{% if selected_dept and selected_dept.id == d.id %}is-selected{% endif %}"
+            data-dept-name="{% if current_lang == 'ru' and d.name_ru %}{{ d.name_ru }}{% else %}{{ d.name_uz }}{% endif %}"
+            data-id="{{ d.id }}" data-parent="{{ row.tree_parent_id }}" data-ancestor="{{ row.parent_id }}">
           <td>
             <a class="hr-radio-dot {% if selected_dept and selected_dept.id == d.id %}is-on{% endif %}" href="{% url 'hr_employees' %}?dept={{ d.id }}" aria-label="{{ d.name_uz }}"></a>
           </td>
-          <td style="padding-left: {{ row.depth|add:1 }}rem">
-            <a href="{% url 'hr_employees' %}?dept={{ d.id }}">{{ d.name_uz }}</a>
-            <span class="badge hr-dept-count">{{ d.employee_count }}</span>
+          <td class="hr-tree-cell" style="--tree-depth: {{ row.display_depth }}; padding-left: calc(1rem + {{ row.display_depth }} * 1.35rem)">
+            {% for guide in row.tree_guides %}
+              <span class="hr-guide hr-guide-{{ guide }}" style="--guide: {{ forloop.counter0 }}" aria-hidden="true"></span>
+            {% endfor %}
+            {% if row.show_children %}
+              <button type="button" class="hr-tree-toggle" data-toggle="{{ d.id }}" aria-label="Yig‘ish">▾</button>
+            {% else %}
+              <span class="hr-tree-spacer"></span>
+            {% endif %}
+            <span class="hr-folder{% if row.display_depth == 0 %} is-main{% endif %}" aria-hidden="true"></span>
+            <a class="{% if row.display_depth == 0 %}hr-folder-main{% endif %}" href="{% url 'hr_employees' %}?dept={{ d.id }}">{% if current_lang == 'ru' and d.name_ru %}{{ d.name_ru }}{% else %}{{ d.name_uz }}{% endif %}</a>
+            <span class="badge hr-dept-count" title="{{ row.tree_occupied }} {{ t.hr_occupied }} · {{ row.tree_vacant }} {{ t.hr_vacant }}">{{ row.tree_seats }}</span>
+            {% if not d.is_none %}
+              <small class="hr-kind">{% if row.show_children %}Bo‘linma{% else %}Bo‘lim{% endif %}</small>
+            {% endif %}
           </td>
-          <td>{{ d.employee_count }}</td>
+          <td>
+            <strong>{{ row.seats }}</strong>
+            {% if row.seats %}
+            <small class="muted hr-seat-split">{{ row.occupied }} {{ t.hr_occupied|lower }} · {{ row.vacant }} {{ t.hr_vacant|lower }}</small>
+            {% endif %}
+          </td>
           <td class="hr-row-actions">
             {% if not d.is_none %}
               <a class="btn btn-outline btn-sm" href="{% url 'hr_department_edit' d.id %}">{% icon 'pencil' %}</a>
-            {% endif %}
-            {% if d.can_close and not d.is_none %}
-              <form method="post" action="{% url 'hr_department_close' d.id %}" onsubmit="return confirm('Bo‘limni yopishni tasdiqlaysizmi?');">
+              {% if d.can_close %}
+              <form method="post" action="{% url 'hr_department_close' d.id %}" onsubmit="return confirm('Bo‘lim yopilsinmi? {{ row.close_seats }} ta vakant ish o‘rni, {{ row.close_children }} ta ichki bo‘lim.');">
                 {% csrf_token %}
                 <button class="btn btn-outline btn-sm" type="submit" title="Yopish">{% icon 'x' %}</button>
               </form>
+              {% else %}
+              <button class="btn btn-outline btn-sm" type="button" disabled title="Bo‘limda yoki ichki bo‘limda xodim bor">{% icon 'x' %}</button>
+              {% endif %}
+            {% else %}
+              <button class="btn btn-outline btn-sm" type="button" disabled title="Asosiy yozuvni o‘chirib bo‘lmaydi">{% icon 'x' %}</button>
             {% endif %}
           </td>
         </tr>
@@ -99,22 +126,28 @@
 
   <section class="panel-card hr-seats">
     <div class="hr-panel-head">
-      <h3>{% if selected_dept %}{{ selected_dept.name_uz }}{% else %}{{ t.hr_departments }}{% endif %}</h3>
+      <h3>
+        {% if selected_dept %}
+          {% if current_lang == 'ru' and selected_dept.name_ru %}{{ selected_dept.name_ru }}{% else %}{{ selected_dept.name_uz }}{% endif %}
+          {% if selected_seats %}
+          <span class="muted hr-seat-title">— {{ selected_seats }} {{ t.hr_seats_word }} ({{ selected_occupied }} {{ t.hr_occupied|lower }}, {{ selected_vacant }} {{ t.hr_vacant|lower }})</span>
+          {% endif %}
+        {% else %}{{ t.hr_departments }}{% endif %}
+      </h3>
       {% if selected_dept %}
         <a class="btn btn-primary btn-sm" href="{% url 'hr_workplace_new' %}?dept={{ selected_dept.id }}">+ {{ t.hr_workplace_create }}</a>
       {% endif %}
     </div>
-    <div class="hr-table-scroll"><table class="data-table">
+    <div class="hr-table-scroll"><table class="data-table hr-seat-table">
       <thead>
         <tr>
           <th>№</th>
           <th>{{ t.hr_position }}</th>
           <th>{{ t.hr_pinfl }}</th>
-          <th>{{ t.hr_fio }}</th>
-          <th>{{ t.hr_middle_name }}</th>
+          <th>F.I.Sh.</th>
           <th>{{ t.hr_stavka }}</th>
           <th>{{ t.hr_salary }}</th>
-          <th>{{ t.hr_actions }}</th>
+          <th class="hr-sticky-actions">{{ t.hr_actions }}</th>
         </tr>
       </thead>
       <tbody>
@@ -125,55 +158,45 @@
             {{ w.title_uz }}
             {% if w.status == 'vacant' %}
               <span class="badge vacant">{{ t.hr_vacant }}</span>
+            {% else %}
+              <span class="badge ok">{{ t.hr_occupied }}</span>
+            {% endif %}
+            {% if search_open %}
+              <small class="muted">{% if current_lang == 'ru' and w.department.name_ru %}{{ w.department.name_ru }}{% else %}{{ w.department.name_uz }}{% endif %}</small>
             {% endif %}
           </td>
           <td>{% if w.employee %}{{ w.employee.pinfl }}{% else %}—{% endif %}</td>
           <td>
             {% if w.status == 'vacant' %}
               {% if w.draft %}
-                <a class="btn btn-hire btn-sm" href="{% if w.draft.has_contract_draft %}{% url 'hr_econtract_step' w.id 1 %}{% else %}{% url 'hr_hire' w.id %}{% endif %}">Qoralamani davom ettirish</a>
+                <a class="btn btn-hire btn-sm" href="{% if w.draft.has_contract_draft %}{% url 'hr_econtract_step' w.id 1 %}{% else %}{% url 'hr_hire' w.id %}{% endif %}" title="Qoralamani davom ettirish">Davom ettirish</a>
                 <span class="badge draft">Qoralama</span>
               {% else %}
-                <a class="btn btn-hire btn-sm" href="{% url 'hr_hire' w.id %}">{{ t.hr_hire }}</a>
+                <a class="btn btn-hire btn-sm" href="{% url 'hr_hire' w.id %}" title="{{ t.hr_hire }}">Rasmiylashtirish</a>
               {% endif %}
             {% elif w.employee %}
-              {{ w.employee.last_name }} {{ w.employee.first_name }}
+              {{ w.employee.full_name }}
             {% endif %}
           </td>
-          <td>{% if w.employee %}{{ w.employee.middle_name }}{% else %}—{% endif %}</td>
           <td>{{ w.stavka_display }}</td>
           <td>{{ w.salary_display }}</td>
-          <td class="hr-row-actions">
+          <td class="hr-row-actions hr-sticky-actions">
             {% if w.employee %}
               <a class="btn btn-outline btn-sm" href="{% url 'hr_employee_card' w.employee.id %}" title="{{ t.hr_view }}">{% icon 'eye' %}</a>
+              <button class="btn btn-outline btn-sm" type="button" disabled title="Avval xodimni ishdan bo‘shating">{% icon 'pencil' %}</button>
+              <button class="btn btn-outline btn-sm" type="button" disabled title="Avval xodimni ishdan bo‘shating">{% icon 'trash-2' %}</button>
             {% else %}
               <a class="btn btn-outline btn-sm" href="{% url 'hr_workplace_detail' w.id %}" title="{{ t.hr_view }}">{% icon 'eye' %}</a>
-            {% endif %}
-            {% if w.status == 'vacant' %}
               <a class="btn btn-primary btn-sm" href="{% url 'hr_workplace_edit' w.id %}" title="Tahrirlash">{% icon 'pencil' %}</a>
-              <form method="post" action="{% url 'hr_workplace_delete' w.id %}" onsubmit="return confirm('{{ t.hr_delete_confirm }}');">
+              <form method="post" action="{% url 'hr_workplace_delete' w.id %}" onsubmit="return confirm('{% if w.draft %}Qoralama ham o‘chiriladi. {% endif %}{{ t.hr_delete_confirm }}');">
                 {% csrf_token %}
-                <button class="btn btn-outline btn-sm btn-danger-soft" type="submit">{% icon 'trash-2' %}</button>
+                <button class="btn btn-outline btn-sm btn-danger-soft" type="submit" title="O‘chirish">{% icon 'trash-2' %}</button>
               </form>
             {% endif %}
           </td>
         </tr>
         {% empty %}
-        {% if not dismissed %}<tr><td colspan="8">{{ t.hr_empty_seats }}</td></tr>{% endif %}
-        {% endfor %}
-        {% for e in dismissed %}
-        <tr class="is-inactive">
-          <td>—</td>
-          <td>{{ e.workplace.title_uz }} <span class="badge bad">Ishdan bo‘shagan</span></td>
-          <td>{{ e.pinfl }}</td>
-          <td>{{ e.last_name }} {{ e.first_name }}</td>
-          <td>{{ e.middle_name }}</td>
-          <td>{{ e.workplace.stavka_display }}</td>
-          <td>{{ e.workplace.salary_display }}</td>
-          <td class="hr-row-actions">
-            <a class="btn btn-outline btn-sm" href="{% url 'hr_employee_card' e.id %}" title="{{ t.hr_view }}">{% icon 'eye' %}</a>
-          </td>
-        </tr>
+        <tr><td colspan="7">{{ t.hr_empty_seats }}</td></tr>
         {% endfor %}
       </tbody>
     </table></div>
@@ -181,14 +204,58 @@
 </div>
 <script>
 (function () {
+  const toggle = document.getElementById('searchToggle');
+  const form = document.getElementById('hrSearch');
+  if (toggle && form) {
+    toggle.addEventListener('click', () => {
+      form.hidden = !form.hidden;
+      form.classList.toggle('is-open', !form.hidden);
+    });
+  }
   const input = document.getElementById('deptSearch');
   const table = document.getElementById('deptTable');
-  if (!input || !table) return;
-  input.addEventListener('input', () => {
-    const q = input.value.trim().toLowerCase();
-    table.querySelectorAll('tbody tr').forEach((row) => {
-      const name = (row.cells[1] ? row.cells[1].textContent : '').toLowerCase();
-      row.hidden = q && !name.includes(q);
+  if (input && table) {
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      const rows = [...table.querySelectorAll('tbody tr')];
+      const show = new Set();
+      rows.forEach((row) => {
+        const name = (row.dataset.deptName || '').toLowerCase();
+        if (!q || name.includes(q)) show.add(row.dataset.id);
+      });
+      if (q) {
+        rows.forEach((row) => {
+          if (!show.has(row.dataset.id)) return;
+          let parent = row.dataset.ancestor;
+          while (parent && parent !== '0') {
+            show.add(parent);
+            const p = rows.find((r) => r.dataset.id === parent);
+            parent = p ? p.dataset.ancestor : '0';
+          }
+        });
+      }
+      rows.forEach((row) => { row.hidden = q ? !show.has(row.dataset.id) : false; });
+    });
+  }
+  document.querySelectorAll('.hr-tree-toggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.toggle;
+      const rows = [...document.querySelectorAll('#deptTable tbody tr')];
+      const hide = btn.textContent.trim() === '▾';
+      btn.textContent = hide ? '▸' : '▾';
+      const walk = (parent) => {
+        rows.forEach((row) => {
+          if (row.dataset.parent === parent) {
+            row.hidden = hide;
+            if (hide) walk(row.dataset.id);
+            else {
+              const childBtn = row.querySelector('.hr-tree-toggle');
+              if (!childBtn || childBtn.textContent.trim() === '▾') walk(row.dataset.id);
+            }
+          }
+        });
+      };
+      walk(id);
     });
   });
 })();

@@ -1,42 +1,83 @@
-"""Maosh hisoblash / tabel views (HR3)."""
+"""Maosh hisoblash / tabel views (HR5).
+
+All numbers shown here come from :mod:`hr.payroll_calc`; the POST handlers only store the
+*manual* inputs (``PayrollRow.values``) and the month snapshot.
+"""
 
 from __future__ import annotations
 
+import os
 from datetime import date
 from decimal import Decimal
 
-import os
-
 from django.contrib import messages
+from django.db import IntegrityError, transaction
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
 
+from django.conf import settings
+
+from . import payroll_archive, payroll_calc as calc
+from .access import demo_seed, guest_stop
 from .models import (
     Department,
+    Employee,
     EmployeeMonthSnapshot,
-    PayrollArchiveFile,
+    PayrollAudit,
     PayrollMonthCalendar,
+    PayrollPeriod,
     PayrollRow,
-    ensure_hr_seed,
 )
 from .payroll import (
-    AID_BASES,
-    AID_METHODS,
-    AID_TYPES,
-    ADVANCE_TYPES,
-    BONUS_CALC_BASES,
     MONTH_NAMES_UZ,
     SECTIONS,
-    active_employees,
     calendar_grid,
     calendar_stats,
-    ensure_payroll_rows,
     live_years,
     money,
 )
-from .payroll_excel import build_workbook, excel_response, import_workbook
+from .payroll_excel import (
+    build_full_workbook,
+    build_section_workbook,
+    excel_response,
+    import_full,
+    import_section,
+)
+from .payroll_forms import save_section
+
+SUMMARY_TOTAL_KEYS = [
+    'opening_company', 'opening_employee', 'tabel', 'leave', 'sick', 'trip', 'bonus', 'aid', 'advance', 'jami',
+    'jshds', 'inps', 'deduct', 'net', 'close_company', 'close_employee', 'paid', 'yait',
+]
+
+TEMPLATES = {
+    'summary': 'hr/payroll/summary.html',
+    'employee': 'hr/payroll/employee.html',
+    'calendar': 'hr/payroll/calendar.html',
+    'tabel': 'hr/payroll/tabel.html',
+    'leave': 'hr/payroll/leave.html',
+    'sick': 'hr/payroll/sick.html',
+    'trip': 'hr/payroll/trip.html',
+    'bonus': 'hr/payroll/bonus.html',
+    'aid': 'hr/payroll/aid.html',
+    'tax': 'hr/payroll/tax.html',
+    'deduct': 'hr/payroll/deduct.html',
+    'jshds': 'hr/payroll/jshds.html',
+}
+
+ATTACH_SECTIONS = {'sick', 'trip'}
+
+
+def _url(year, month, section, q='', dept_raw=''):
+    url = f"{reverse('hr_payroll')}?year={year}&month={month}&section={section}"
+    if q:
+        url += f'&q={q}'
+    if dept_raw:
+        url += f'&dept={dept_raw}'
+    return url
 
 
 def _period(request):
@@ -45,8 +86,7 @@ def _period(request):
     year_raw = request.GET.get('year') or request.POST.get('year') or str(today.year)
     archive_mode = year_raw == 'archive'
     if archive_mode:
-        year = years[0]
-        month = today.month
+        year, month = years[0], today.month
     else:
         try:
             year = int(year_raw)
@@ -65,13 +105,19 @@ def _period(request):
     return year, month, section, archive_mode, years
 
 
-def _chrome(request, year, month, section, archive_mode, years, **extra):
-    q = (request.GET.get('q') or '').strip()
-    dept_raw = request.GET.get('dept') or ''
+def _filters(request):
+    q = (request.GET.get('q') or request.POST.get('q') or '').strip()
+    dept_raw = request.GET.get('dept') or request.POST.get('dept') or ''
     try:
         dept_id = int(dept_raw) if dept_raw else None
     except ValueError:
-        dept_id = None
+        dept_id, dept_raw = None, ''
+    return q, dept_raw, dept_id
+
+
+def _chrome(request, year, month, section, archive_mode, years, **extra):
+    q, _, dept_id = _filters(request)
+    statuses = calc.month_statuses(year) if not archive_mode else {}
     return {
         'hr_mode': 'payroll',
         'year': year,
@@ -81,7 +127,8 @@ def _chrome(request, year, month, section, archive_mode, years, **extra):
         'sections': SECTIONS,
         'archive_mode': archive_mode,
         'years': years,
-        'months': list(enumerate(MONTH_NAMES_UZ[1:], start=1)),
+        'months': [(m, name, statuses.get(m, '')) for m, name in enumerate(MONTH_NAMES_UZ[1:], start=1)],
+        'status_labels': calc.MONTH_STATUS_LABELS,
         'q': q,
         'dept_id': dept_id,
         'departments': Department.objects.exclude(is_none=True),
@@ -89,287 +136,409 @@ def _chrome(request, year, month, section, archive_mode, years, **extra):
     }
 
 
+def _actor(request) -> str:
+    profile = request.session.get(settings.SESSION_PROFILE_KEY) or {}
+    return str(profile.get('company') or profile.get('pinfl') or 'user')[:120]
+
+
+def _can_unapprove(request) -> bool:
+    return bool(request.session.get(settings.SESSION_ADMIN_KEY) or request.session.get(settings.SESSION_ERI_KEY))
+
+
+def _zip_lines(*lists):
+    n = max([len(x) for x in lists] + [1])
+    out = []
+    for i in range(n):
+        ln = {'i': i}
+        for k, lst in enumerate(lists):
+            ln['abc'[k]] = lst[i] if i < len(lst) else None
+        out.append(ln)
+    return out
+
+
+def _item(section, res):
+    if section == 'sick':
+        lines = _zip_lines(res['sick']['lines'])
+    elif section == 'trip':
+        lines = _zip_lines(res['trip']['lines'])
+    elif section == 'aid':
+        lines = _zip_lines(res['aid']['lines'], res['aid']['adv_lines'])
+    elif section == 'tax':
+        lines = _zip_lines(res['tax']['jshds_priv'], res['tax']['yait_priv'])
+    elif section == 'deduct':
+        lines = _zip_lines(res['deduct']['mandatory'], res['deduct']['by_app'])
+    else:
+        lines = [{'i': 0}]
+    return {'id': res['emp_id'], 'r': res, 'snap': res['snap'], 'lines': lines, 'n': len(lines)}
+
+
+def _sum_summary(items):
+    totals = {k: Decimal('0') for k in SUMMARY_TOTAL_KEYS}
+    for it in items:
+        for k in SUMMARY_TOTAL_KEYS:
+            totals[k] += it['r']['summary'][k]
+    return totals
+
+
 @require_http_methods(['GET', 'POST'])
 def payroll(request):
-    ensure_hr_seed()
+    demo_seed(request)
     year, month, section, archive_mode, years = _period(request)
 
     if archive_mode:
-        archives = {}
-        for f in PayrollArchiveFile.objects.all():
-            archives.setdefault(f.year, {'months': [], 'zip': None})
-            if f.month is None:
-                archives[f.year]['zip'] = f
-            else:
-                archives[f.year]['months'].append(f)
-        for y in archives:
-            archives[y]['months'].sort(key=lambda x: x.month or 0)
         ctx = _chrome(
-            request,
-            year,
-            month,
-            section,
-            archive_mode,
-            years,
-            archives=sorted(archives.items(), key=lambda x: -x[0]),
+            request, year, month, section, archive_mode, years,
+            archives=payroll_archive.archive_listing(),
+            archive_before=min(years),
         )
         return render(request, 'hr/payroll/archive.html', ctx)
 
-    ensure_payroll_rows(year, month)
-    q = (request.GET.get('q') or '').strip()
-    dept_raw = request.GET.get('dept') or ''
-    try:
-        dept_id = int(dept_raw) if dept_raw else None
-    except ValueError:
-        dept_id = None
+    q, dept_raw, dept_id = _filters(request)
+    locked = calc.is_locked(year, month)
 
     if request.method == 'POST':
-        action = request.POST.get('action')
-        if action == 'save_calendar':
-            cal, _ = PayrollMonthCalendar.objects.get_or_create(year=year, month=month)
-            days5 = [int(x) for x in request.POST.getlist('extra_day_5') if str(x).isdigit()]
-            days6 = [int(x) for x in request.POST.getlist('extra_day_6') if str(x).isdigit()]
-            # Fallback: numeric counts if no day checkboxes posted (legacy form)
-            if not days5 and not days6 and 'extra_rest_5' in request.POST:
-                try:
-                    cal.extra_rest_5 = max(0, int(request.POST.get('extra_rest_5') or 0))
-                    cal.extra_rest_6 = max(0, int(request.POST.get('extra_rest_6') or 0))
-                except ValueError:
-                    messages.error(request, 'Qo‘shimcha dam olish kunlari soni noto‘g‘ri.')
-                    return redirect(f"{reverse('hr_payroll')}?year={year}&month={month}&section=calendar")
-            else:
-                cal.extra_days_5 = days5
-                cal.extra_days_6 = days6
-                cal.sync_extra_counts()
-            cal.save()
-            messages.success(request, 'Kalendar saqlandi.')
-            return redirect(f"{reverse('hr_payroll')}?year={year}&month={month}&section=calendar")
-        if action == 'save_snapshot':
-            for snap in EmployeeMonthSnapshot.objects.filter(year=year, month=month):
-                prefix = f'snap_{snap.pk}_'
-                wt = request.POST.get(prefix + 'work_type')
-                wd = request.POST.get(prefix + 'week_days')
-                if wt in dict(EmployeeMonthSnapshot.WORK_CHOICES):
-                    snap.work_type = wt
-                if wd in dict(EmployeeMonthSnapshot.WEEK_CHOICES):
-                    snap.week_days = wd
-                try:
-                    snap.salary_amount = money(request.POST.get(prefix + 'salary'))
-                    snap.avg_monthly = money(request.POST.get(prefix + 'avg_monthly') or snap.salary_amount)
-                    snap.avg_daily = money(request.POST.get(prefix + 'avg_daily'))
-                    snap.insurance_tenure_months = int(request.POST.get(prefix + 'insurance') or snap.insurance_tenure_months)
-                except Exception:
-                    pass
-                snap.save()
-            messages.success(request, 'Xodim ma’lumoti saqlandi.')
-            return redirect(f"{reverse('hr_payroll')}?year={year}&month={month}&section=employee&q={q}&dept={dept_raw}")
-        if action == 'save_rows':
-            sec = request.POST.get('section') or section
-            attached = 0
-            for row in PayrollRow.objects.filter(year=year, month=month, section=sec):
-                prefix = f'row_{row.pk}_'
-                vals = dict(row.values or {})
-                for key, raw in request.POST.items():
-                    if key.startswith(prefix):
-                        vals[key[len(prefix) :]] = raw
-                # rebuild deduct items if present
-                if sec == PayrollRow.SECTION_DEDUCT:
-                    items = []
-                    i = 1
-                    while True:
-                        t = request.POST.get(f'{prefix}d{i}_type')
-                        if t is None:
-                            break
-                        items.append(
-                            {
-                                'type': t,
-                                'basis': request.POST.get(f'{prefix}d{i}_basis', ''),
-                                'pct': request.POST.get(f'{prefix}d{i}_pct', '0'),
-                                'sum': request.POST.get(f'{prefix}d{i}_sum', '0'),
-                            }
-                        )
-                        i += 1
-                    vals['items'] = items
-                    vals['total'] = str(sum(money(it['sum']) for it in items))
-                row.values = vals
-                update_fields = ['values']
-                upload = request.FILES.get(f'{prefix}attachment')
-                if upload:
-                    name = (upload.name or '').lower()
-                    if not name.endswith('.pdf'):
-                        messages.error(request, f'{row.employee.full_name}: faqat PDF biriktiriladi.')
-                    elif upload.size > 10 * 1024 * 1024:
-                        messages.error(request, f'{row.employee.full_name}: PDF 10 MB dan oshmasin.')
-                    else:
-                        if row.attachment:
-                            row.attachment.delete(save=False)
-                        row.attachment = upload
-                        update_fields.append('attachment')
-                        attached += 1
-                row.save(update_fields=update_fields)
-            msg = 'Ma’lumotlar saqlandi.'
-            if attached:
-                msg += f' {attached} ta PDF biriktirildi.'
-            messages.success(request, msg)
-            return redirect(f"{reverse('hr_payroll')}?year={year}&month={month}&section={sec}&q={q}&dept={dept_raw}")
-        if action == 'clear_attachment':
-            row_id = request.POST.get('row_id')
-            sec = request.POST.get('section') or section
-            row = PayrollRow.objects.filter(pk=row_id, year=year, month=month, section=sec).first()
-            if row and row.attachment:
-                row.attachment.delete(save=False)
-                row.attachment = ''
-                row.save(update_fields=['attachment'])
-                messages.success(request, 'PDF olib tashlandi.')
-            return redirect(f"{reverse('hr_payroll')}?year={year}&month={month}&section={sec}")
-        if action == 'template':
-            if section == 'calendar':
-                messages.error(request, 'Kalendar uchun Excel shablon yo‘q.')
-                return redirect(f"{reverse('hr_payroll')}?year={year}&month={month}&section=calendar")
-            content = build_workbook(section, with_data=False, year=year, month=month)
-            return excel_response(content, f'shablon_{section}_{year}_{month:02d}.xlsx')
-        if action == 'export':
-            content = build_workbook(
-                section,
-                with_data=True,
-                year=year,
-                month=month,
-                emp_ids=list(active_employees(q, dept_id).values_list('id', flat=True)),
-            )
-            return excel_response(content, f'export_{section}_{year}_{month:02d}.xlsx')
-        if action == 'import':
-            upload = request.FILES.get('excel_file')
-            if not upload:
-                messages.error(request, 'Excel faylini tanlang (.xlsx).')
-            else:
-                updated, errs = import_workbook(section, upload, year, month)
-                if updated:
-                    messages.success(request, f'Import: {updated} ta qator yangilandi.')
-                for err in errs[:8]:
-                    messages.error(request, err)
-                if not updated and not errs:
-                    messages.warning(request, 'Import: o‘zgarish yo‘q (JShShIR mos kelmadi).')
-            return redirect(f"{reverse('hr_payroll')}?year={year}&month={month}&section={section}&q={q}&dept={dept_raw}")
+        response = _handle_post(request, year, month, section, q, dept_raw, dept_id, locked)
+        if response is not None:
+            return response
+
+    # ---- GET: compute and render -----------------------------------------------------------
+    results = calc.compute_month(year, month)
+    roster_ids = [e.id for e in calc.roster(year, month, q, dept_id)]
+    results = {k: results[k] for k in roster_ids if k in results}
+    items = [_item(section, r) for r in results.values()]
+    items.sort(key=lambda it: ((it['snap'].tabel_number or it['r']['info']['tabel_number'] or 10**9), it['snap'].full_name))
 
     cal = PayrollMonthCalendar.objects.filter(year=year, month=month).first()
     stats = calendar_stats(year, month, cal)
-    employees = list(active_employees(q, dept_id))
-    emp_ids = [e.id for e in employees]
-
-    ctx = _chrome(request, year, month, section, archive_mode, years, stats=stats, cal=cal)
-
-    if section == 'employee':
-        snaps = EmployeeMonthSnapshot.objects.filter(year=year, month=month, employee_id__in=emp_ids)
-        ctx.update(
-            {
-                'rows': snaps,
-                'work_choices': EmployeeMonthSnapshot.WORK_CHOICES,
-                'week_choices': EmployeeMonthSnapshot.WEEK_CHOICES,
-                'total_count': snaps.count(),
-            }
-        )
-        return render(request, 'hr/payroll/employee.html', ctx)
+    status = calc.month_statuses(year)[month]
+    ctx = _chrome(
+        request, year, month, section, archive_mode, years,
+        stats=stats,
+        cal=cal,
+        locked=locked,
+        dis='disabled' if locked else '',
+        month_status=status,
+        month_status_label=calc.MONTH_STATUS_LABELS[status],
+        no_work=bool(cal and cal.no_work),
+        can_unapprove=_can_unapprove(request),
+        confirm_url=_url(year, month, 'summary', q, dept_raw) + '&confirm=1',
+        lined=items,
+        total_count=len(items),
+        aid_types=calc.AID_TYPES,
+        aid_bases=calc.AID_BASES,
+        aid_methods=calc.AID_METHODS,
+        advance_types=calc.ADVANCE_TYPES,
+        bonus_bases=calc.BONUS_BASES,
+        ustama_fields=calc.USTAMA_FIELDS,
+        mukofot_fields=calc.MUKOFOT_FIELDS,
+        sick_privileges=calc.SICK_PRIVILEGES,
+        mandatory_types=calc.MANDATORY_DEDUCT_TYPES,
+        application_types=calc.APPLICATION_DEDUCT_TYPES,
+        work_choices=EmployeeMonthSnapshot.WORK_CHOICES,
+        week_choices=EmployeeMonthSnapshot.WEEK_CHOICES,
+    )
 
     if section == 'calendar':
         grid = calendar_grid(year, month, cal)
         ctx.update({'total_count': 0, 'cal_grid': grid, 'stats': grid['stats']})
-        return render(request, 'hr/payroll/calendar.html', ctx)
 
-    section_key = {
-        'summary': PayrollRow.SECTION_SUMMARY,
-        'tabel': PayrollRow.SECTION_TABEL,
-        'leave': PayrollRow.SECTION_LEAVE,
-        'sick': PayrollRow.SECTION_SICK,
-        'trip': PayrollRow.SECTION_TRIP,
-        'bonus': PayrollRow.SECTION_BONUS,
-        'aid': PayrollRow.SECTION_AID,
-        'tax': PayrollRow.SECTION_TAX,
-        'deduct': PayrollRow.SECTION_DEDUCT,
-        'jshds': PayrollRow.SECTION_JSHDS,
-    }.get(section, PayrollRow.SECTION_SUMMARY)
+    if section == 'summary':
+        ctx['totals'] = _sum_summary(items)
+        if request.GET.get('confirm') == '1':
+            whole = calc.compute_month(year, month)
+            errors, warns = calc.validate_month(whole)
+            if not whole:
+                errors.append('Oyda xodimlar yo‘q.')
+            if month_status_is_future(status):
+                errors.append('Muddati kelmagan oyni tasdiqlab bo‘lmaydi.')
+            ctx.update(
+                {
+                    'confirm': True,
+                    'confirm_errors': errors,
+                    'confirm_warnings': warns,
+                    'confirm_totals': _sum_summary([_item('summary', r) for r in whole.values()]),
+                }
+            )
+        ctx['audit'] = PayrollAudit.objects.filter(year=year, month=month)[:5]
 
-    rows = (
-        PayrollRow.objects.filter(year=year, month=month, section=section_key, employee_id__in=emp_ids)
-        .select_related('employee__workplace__department')
-    )
-    # Attach snapshot for identity columns
-    snap_map = {
-        s.employee_id: s
-        for s in EmployeeMonthSnapshot.objects.filter(year=year, month=month, employee_id__in=emp_ids)
-    }
-    lined = []
-    totals = {}
-    for r in rows:
-        snap = snap_map.get(r.employee_id)
-        vals = dict(r.values or {})
-        if section_key == PayrollRow.SECTION_BONUS:
-            if not vals.get('ustama_base'):
-                vals['ustama_base'] = vals.get('base') or BONUS_CALC_BASES[0]
-            if not vals.get('mukofot_base'):
-                vals['mukofot_base'] = vals.get('base') or BONUS_CALC_BASES[0]
-        lined.append({'row': r, 'snap': snap, 'v': vals})
-        if section_key == PayrollRow.SECTION_SUMMARY:
-            for k in (
-                'base_salary',
-                'leave_pay',
-                'sick_pay',
-                'trip_pay',
-                'bonus',
-                'aid',
-                'advance',
-                'total_income',
-                'jshds',
-                'inps',
-                'other_deduct',
-                'to_pay',
-                'paid',
-            ):
-                totals[k] = money(totals.get(k, 0)) + money((r.values or {}).get(k))
+    if section == 'jshds':
+        max_priv = max([len(it['r']['jshds']['privileges']) for it in items] + [0])
+        for it in items:
+            privs = list(it['r']['jshds']['privileges'])
+            it['priv_cells'] = privs + [None] * (max_priv - len(privs))
+        ctx['priv_slots'] = list(range(1, max_priv + 1))
+        ctx['max_priv'] = max_priv
 
-    ctx.update(
-        {
-            'lined': lined,
-            'totals': totals,
-            'total_count': len(lined),
-            'aid_types': AID_TYPES,
-            'aid_bases': AID_BASES,
-            'aid_methods': AID_METHODS,
-            'advance_types': ADVANCE_TYPES,
-            'bonus_calc_bases': BONUS_CALC_BASES,
+    if section in ATTACH_SECTIONS:
+        atts = {
+            r.employee_id: r
+            for r in PayrollRow.objects.filter(year=year, month=month, section=section).exclude(attachment='')
         }
-    )
-    template = {
-        'summary': 'hr/payroll/summary.html',
-        'tabel': 'hr/payroll/tabel.html',
-        'leave': 'hr/payroll/leave.html',
-        'sick': 'hr/payroll/sick.html',
-        'trip': 'hr/payroll/trip.html',
-        'bonus': 'hr/payroll/bonus.html',
-        'aid': 'hr/payroll/aid.html',
-        'tax': 'hr/payroll/tax.html',
-        'deduct': 'hr/payroll/deduct.html',
-        'jshds': 'hr/payroll/jshds.html',
-    }.get(section, 'hr/payroll/summary.html')
-    return render(request, template, ctx)
+        for it in items:
+            it['att'] = atts.get(it['id'])
+
+    if section == 'employee':
+        ctx['staj_note'] = 'Sug‘urta staji = ishga kirgunga qadar staj + shu korxonadagi oylar.'
+
+    return render(request, TEMPLATES[section], ctx)
+
+
+def month_status_is_future(status: str) -> bool:
+    return status == 'future'
+
+
+# ---- POST ------------------------------------------------------------------------------------
+
+
+def _handle_post(request, year, month, section, q, dept_raw, dept_id, locked):
+    action = request.POST.get('action')
+    here = _url(year, month, section, q, dept_raw)
+
+    read_only = {'template', 'export'}
+    if action not in read_only:
+        blocked = guest_stop(request, here)
+        if blocked:
+            return blocked
+        if locked and action != 'unapprove':
+            messages.error(request, 'Oy tasdiqlangan: o‘zgartirish mumkin emas. Avval tasdiqlashni bekor qiling.')
+            return redirect(here)
+
+    if action == 'save_calendar':
+        cal, _ = PayrollMonthCalendar.objects.get_or_create(year=year, month=month)
+        days5 = [int(x) for x in request.POST.getlist('extra_day_5') if str(x).isdigit()]
+        days6 = [int(x) for x in request.POST.getlist('extra_day_6') if str(x).isdigit()]
+        if not days5 and not days6 and 'extra_rest_5' in request.POST:
+            try:
+                cal.extra_rest_5 = max(0, int(request.POST.get('extra_rest_5') or 0))
+                cal.extra_rest_6 = max(0, int(request.POST.get('extra_rest_6') or 0))
+            except ValueError:
+                messages.error(request, 'Qo‘shimcha dam olish kunlari soni noto‘g‘ri.')
+                return redirect(here)
+        else:
+            cal.extra_days_5 = days5
+            cal.extra_days_6 = days6
+            cal.sync_extra_counts()
+        cal.no_work = bool(request.POST.get('no_work'))
+        cal.save()
+        messages.success(request, 'Kalendar saqlandi.')
+        return redirect(here)
+
+    if action == 'save_snapshot':
+        return _save_snapshots(request, year, month, here)
+
+    if action == 'save_rows':
+        sec = request.POST.get('section') or section
+        emp_ids = [e.id for e in calc.roster(year, month)]
+        touched = save_section(sec, request.POST, emp_ids, year, month)
+        attached = _save_attachments(request, sec, emp_ids, year, month) if sec in ATTACH_SECTIONS else 0
+        msg = f'Ma’lumotlar saqlandi ({touched} ta xodim).'
+        if attached:
+            msg += f' {attached} ta PDF biriktirildi.'
+        messages.success(request, msg)
+        return redirect(_url(year, month, sec, q, dept_raw))
+
+    if action == 'clear_attachment':
+        sec = request.POST.get('section') or section
+        row = PayrollRow.objects.filter(pk=request.POST.get('row_id'), year=year, month=month, section=sec).first()
+        if row and row.attachment:
+            row.attachment.delete(save=False)
+            row.attachment = ''
+            row.save(update_fields=['attachment'])
+            messages.success(request, 'PDF olib tashlandi.')
+        return redirect(_url(year, month, sec, q, dept_raw))
+
+    if action == 'template':
+        if section == 'calendar':
+            messages.error(request, 'Kalendar uchun Excel shablon yo‘q.')
+            return redirect(here)
+        ids = [e.id for e in calc.roster(year, month, q, dept_id)]
+        if section == 'summary':
+            content = build_full_workbook(year, month, with_data=False)
+            return excel_response(content, f'shablon_{year}_{month:02d}.xlsx')
+        content = build_section_workbook(section, year, month, with_data=False, emp_ids=ids)
+        return excel_response(content, f'shablon_{section}_{year}_{month:02d}.xlsx')
+
+    if action == 'export':
+        ids = [e.id for e in calc.roster(year, month, q, dept_id)]
+        if section == 'summary':
+            content = build_full_workbook(year, month, with_data=True)
+            return excel_response(content, f'FinAccount_{year}_{month:02d}.xlsx')
+        content = build_section_workbook(section, year, month, with_data=True, emp_ids=ids)
+        return excel_response(content, f'export_{section}_{year}_{month:02d}.xlsx')
+
+    if action == 'import':
+        upload = request.FILES.get('excel_file')
+        if not upload:
+            messages.error(request, 'Excel faylini tanlang (.xlsx).')
+            return redirect(here)
+        if section == 'jshds':
+            messages.error(request, 'JShDS forma avtomatik to‘ldiriladi — import mavjud emas.')
+            return redirect(here)
+        only_valid = bool(request.POST.get('only_valid'))
+        if section == 'summary':
+            updated, errs = import_full(upload, year, month, only_valid=only_valid)
+        else:
+            updated, errs = import_section(section, upload, year, month, only_valid=only_valid)
+        if errs:
+            for err in errs[:12]:
+                messages.error(request, err)
+            if len(errs) > 12:
+                messages.error(request, f'… va yana {len(errs) - 12} ta xato.')
+        if updated:
+            messages.success(request, f'Import: {updated} ta qator yangilandi.')
+        elif not errs:
+            messages.warning(request, 'Import: o‘zgarish yo‘q (JShShIR mos kelmadi).')
+        return redirect(here)
+
+    if action == 'approve':
+        status = calc.month_statuses(year)[month]
+        if status == 'future':
+            messages.error(request, 'Muddati kelmagan oyni tasdiqlab bo‘lmaydi.')
+            return redirect(here)
+        results = calc.compute_month(year, month)
+        errors, _warns = calc.validate_month(results)
+        if not results:
+            errors.append('Oyda xodimlar yo‘q.')
+        if errors:
+            messages.error(request, 'Tasdiqlash mumkin emas — xatolarni tuzating.')
+            return redirect(here + '&confirm=1')
+        with transaction.atomic():
+            # Freeze the 12-month averages into the snapshots (Xodim ma'lumoti) at approval.
+            for res in results.values():
+                snap = res['snap']
+                snap.avg_monthly = res['info']['avg_monthly']
+                snap.avg_daily = res['info']['avg_daily']
+                snap.save(update_fields=['avg_monthly', 'avg_daily'])
+            period, _ = PayrollPeriod.objects.get_or_create(year=year, month=month)
+            period.approved = True
+            period.approved_at = timezone.now()
+            period.approved_by = _actor(request)
+            period.save()
+            PayrollAudit.objects.create(year=year, month=month, action='approve', by=_actor(request))
+        messages.success(request, f'{MONTH_NAMES_UZ[month]} {year} tasdiqlandi.')
+        return redirect(_url(year, month, 'summary', q, dept_raw))
+
+    if action == 'unapprove':
+        if not _can_unapprove(request):
+            messages.error(request, 'Tasdiqlashni bekor qilish uchun ruxsat yo‘q.')
+            return redirect(here)
+        reason = (request.POST.get('reason') or '').strip()
+        if not reason:
+            messages.error(request, 'Bekor qilish sababini kiriting.')
+            return redirect(here)
+        with transaction.atomic():
+            PayrollPeriod.objects.filter(year=year, month=month).update(approved=False, approved_at=None, approved_by='')
+            PayrollAudit.objects.create(year=year, month=month, action='unapprove', by=_actor(request), reason=reason)
+        messages.success(request, 'Tasdiqlash bekor qilindi.')
+        return redirect(_url(year, month, 'summary', q, dept_raw))
+
+    return None
+
+
+def _save_snapshots(request, year, month, here):
+    calc.ensure_snapshots(year, month)
+    errors = 0
+    for snap in EmployeeMonthSnapshot.objects.filter(year=year, month=month).select_related('employee'):
+        prefix = f'snap_{snap.pk}_'
+        if prefix + 'work_type' not in request.POST and prefix + 'salary' not in request.POST:
+            continue
+        wt = request.POST.get(prefix + 'work_type')
+        wd = request.POST.get(prefix + 'week_days')
+        if wt in dict(EmployeeMonthSnapshot.WORK_CHOICES):
+            snap.work_type = wt
+        if wd in dict(EmployeeMonthSnapshot.WEEK_CHOICES):
+            snap.week_days = wd
+        if snap.work_type != EmployeeMonthSnapshot.WORK_TIME:
+            snap.week_days = EmployeeMonthSnapshot.WEEK_5
+        if prefix + 'salary' in request.POST:
+            snap.salary_amount = money(request.POST.get(prefix + 'salary'))
+        if prefix + 'insurance' in request.POST:
+            try:
+                snap.insurance_tenure_months = max(0, int(request.POST.get(prefix + 'insurance') or 0))
+            except ValueError:
+                pass
+        tabel_raw = (request.POST.get(prefix + 'tabel') or '').strip()
+        if tabel_raw:
+            if not tabel_raw.isdigit() or int(tabel_raw) < 1:
+                messages.error(request, f'{snap.full_name}: tabel raqami musbat butun son bo‘lishi kerak.')
+                errors += 1
+            elif Employee.objects.filter(tabel_number=int(tabel_raw)).exclude(pk=snap.employee_id).exists():
+                messages.error(request, f'{snap.full_name}: {tabel_raw}-tabel raqami band.')
+                errors += 1
+            else:
+                number = int(tabel_raw)
+                emp = snap.employee
+                if emp.tabel_number != number:
+                    emp.tabel_number = number
+                    try:
+                        emp.save(update_fields=['tabel_number'])
+                    except IntegrityError:
+                        errors += 1
+                        continue
+                snap.tabel_number = number
+        snap.save()
+    if not errors:
+        messages.success(request, 'Xodim ma’lumoti saqlandi.')
+    return redirect(here)
+
+
+def _save_attachments(request, section, emp_ids, year, month) -> int:
+    attached = 0
+    allowed = set(emp_ids)
+    for key, upload in request.FILES.items():
+        if not (key.startswith('e') and key.endswith('__attachment')):
+            continue
+        try:
+            emp_id = int(key[1:].split('__', 1)[0])
+        except ValueError:
+            continue
+        if emp_id not in allowed:
+            continue
+        name = (upload.name or '').lower()
+        if not name.endswith('.pdf'):
+            messages.error(request, 'Faqat PDF biriktiriladi.')
+            continue
+        if upload.size > 10 * 1024 * 1024:
+            messages.error(request, 'PDF 10 MB dan oshmasin.')
+            continue
+        row, _ = PayrollRow.objects.get_or_create(year=year, month=month, section=section, employee_id=emp_id)
+        if row.attachment:
+            row.attachment.delete(save=False)
+        row.attachment = upload
+        row.save(update_fields=['attachment'])
+        attached += 1
+    return attached
+
+
+# ---- downloads -------------------------------------------------------------------------------
 
 
 @require_safe
-def payroll_archive_download(request, pk):
-    ensure_hr_seed()
-    item = get_object_or_404(PayrollArchiveFile, pk=pk)
-    if item.file:
-        return redirect(item.file.url)
-    # Stub CSV content when no real file uploaded yet
-    body = f'year,month,title\n{item.year},{item.month or ""},{item.title}\n'
-    resp = HttpResponse(body, content_type='text/csv; charset=utf-8')
-    resp['Content-Disposition'] = f'attachment; filename="{item.title}"'
+def payroll_archive_month(request, year, month):
+    if year >= min(live_years()) or not 1 <= month <= 12:
+        raise Http404('Arxivda bunday oy yo‘q')
+    if (year, month) not in payroll_archive.archive_months(year):
+        raise Http404('Bu oy uchun ma’lumot yo‘q')
+    content = payroll_archive.build_month_xlsx(year, month)
+    return excel_response(content, f'FinAccount_{year}_{MONTH_NAMES_UZ[month]}.xlsx')
+
+
+@require_safe
+def payroll_archive_zip(request, year):
+    if year >= min(live_years()):
+        raise Http404('Arxivda bunday yil yo‘q')
+    content = payroll_archive.build_year_zip(year)
+    if content is None:
+        raise Http404('Bu yil uchun ma’lumot yo‘q')
+    resp = HttpResponse(content, content_type='application/zip')
+    resp['Content-Disposition'] = f'attachment; filename="FinAccount_{year}.zip"'
     return resp
 
 
 @require_safe
 def payroll_attachment(request, pk, mode='download'):
-    """Download or inline-view a sick-sheet PDF attached to a payroll row."""
-    ensure_hr_seed()
+    """Download or inline-view a PDF attached to a payroll row (sick sheet / trip document)."""
+    demo_seed(request)
     row = get_object_or_404(PayrollRow.objects.select_related('employee'), pk=pk)
     if not row.attachment:
         raise Http404('Fayl biriktirilmagan')
@@ -383,5 +552,3 @@ def payroll_attachment(request, pk, mode='download'):
     if not as_attachment:
         resp['Content-Disposition'] = f'inline; filename="{filename}"'
     return resp
-
-

@@ -1,0 +1,10 @@
+{% comment %}
+Standard cell prefix for the FIRST row of an employee in `{% for item in lined %}`.
+For multi-line sections pass with rs=item.n : the prefix cells span all line rows
+(data-prefix lets the "+ qator" script grow the rowspan). Rows of one employee carry data-emp="{{ item.id }}".
+{% endcomment %}
+<td class="sticky-a" data-prefix {% if rs %}rowspan="{{ rs }}"{% endif %}>{{ forloop.counter }}</td>
+<td class="sticky-b cell-auto" data-prefix {% if rs %}rowspan="{{ rs }}"{% endif %}>{{ item.snap.full_name }}</td>
+<td class="cell-auto" data-prefix {% if rs %}rowspan="{{ rs }}"{% endif %}>{{ item.snap.department_name }}</td>
+<td class="cell-auto" data-prefix {% if rs %}rowspan="{{ rs }}"{% endif %}>{{ item.snap.position }}</td>
+<td class="cell-auto" data-prefix {% if rs %}rowspan="{{ rs }}"{% endif %}>{{ item.snap.pinfl }}</td>

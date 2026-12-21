@@ -1,0 +1,28 @@
+"""Kadrlar kartochkasi strings added in HR7."""
+
+ENTRIES = [
+    ("Barcha xodimlar", "Все сотрудники", "All employees"),
+    ("Excelga eksport", "Экспорт в Excel", "Export to Excel"),
+    ("Barcha bo‘limlar", "Все отделы", "All departments"),
+    ("F.I.Sh. yoki JShShIR", "Ф.И.О. или ПИНФЛ", "Full name or PINFL"),
+    ("Faol xodimlar yo‘q.", "Нет активных сотрудников.", "No active employees."),
+    ("Faqat tasdiqlangan (faol) xodimlar. Vakant ish o‘rinlari kiritilmagan.", "Только активные сотрудники. Вакантные места не включены.", "Active employees only. Vacancies are excluded."),
+    ("Rasmiylashtirish", "Оформить", "Hire"),
+    ("Davom ettirish", "Продолжить", "Continue"),
+    ("Bo‘linma", "Подразделение", "Division"),
+    ("Bo‘lim", "Отдел", "Department"),
+    ("Bo‘limda yoki ichki bo‘limda xodim bor", "В отделе или во вложенном отделе есть сотрудник", "This department or a child department still has an employee"),
+    ("Asosiy yozuvni o‘chirib bo‘lmaydi", "Основную запись удалить нельзя", "The root entry cannot be deleted"),
+    ("Avval xodimni ishdan bo‘shating", "Сначала увольте сотрудника", "Dismiss the employee first"),
+    ("Ishga qabul qilish buyrug‘i (avtomatik shakllanadi)", "Приказ о приёме на работу (формируется автоматически)", "Hiring order (formed automatically)"),
+    ("Buyruq raqami shartnoma raqami bilan bir xil taklif qilinadi. Kerak bo‘lsa o‘zgartiring.", "Номер приказа предлагается таким же, как номер договора. При необходимости измените.", "The order number is suggested equal to the contract number. Change it if needed."),
+    ("F.I.Sh.", "Ф.И.Ш.", "Full name"),
+    ("PDF yuklab olish", "Скачать PDF", "Download PDF"),
+    ("Imzolangan nusxani yuklash", "Загрузить подписанную копию", "Upload signed copy"),
+    ("Imzolangan nusxa", "Подписанная копия", "Signed copy"),
+    ("Xodim kartochkasini ochish", "Открыть карточку сотрудника", "Open employee card"),
+    ("Kartochka", "Карточка", "Card"),
+    ("Oldingi", "Назад", "Previous"),
+    ("Keyingi", "Далее", "Next"),
+    ("Imzolangan nusxani saqlagandan keyin xodim kartochkasidagi buyruq qatoridan yuklash mumkin.", "Подписанную копию можно загрузить в строке приказа на карточке сотрудника после сохранения.", "The signed copy can be uploaded on the order row of the employee card after saving."),
+]

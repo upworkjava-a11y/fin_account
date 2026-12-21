@@ -1,4 +1,5 @@
 {% extends 'base_app.html' %}
+{% load hr_extras %}
 {% block title %}Ustamalar va mukofotlar — {{ t.brand }}{% endblock %}
 {% block content %}
 <h1 class="page-title">{{ t.mod_hr }}</h1>
@@ -6,58 +7,61 @@
 {% include 'hr/payroll/_chrome.html' %}
 <section class="panel-card payroll-panel">
   {% include 'hr/payroll/_table_head.html' with title="Ustamalar va mukofotlar" %}
-  <form method="post">{% csrf_token %}
-    <input type="hidden" name="action" value="save_rows">
+  <form method="post">
+    {% csrf_token %}<input type="hidden" name="action" value="save_rows">
     <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="month" value="{{ month }}">
     <input type="hidden" name="section" value="bonus">
     <div class="hr-table-scroll"><table class="data-table payroll-table">
-      <thead><tr>
-        <th>T/R</th><th>Xodim</th><th>Bo‘lim</th><th>Lavozim</th><th>JShShIR</th>
-        <th>Oklad</th><th>O‘rtacha</th>
-        <th>Ustama hisoblash tartibi</th>
-        <th>Mukofot hisoblash tartibi</th>
-        <th>Staj %</th><th>Malaka %</th><th>Iqlim %</th><th>Zararli %</th><th>KPI %</th><th>Boshqa %</th>
-        <th>Muk. chorak</th><th>Muk. yil</th><th>Jami</th>
-      </tr></thead>
+      <thead>
+        <tr>
+          {% include 'hr/payroll/_prefix_th.html' with rs=2 %}
+          <th rowspan="2">Haqiqatda joriy oy uchun hisoblangan oklad<br><small>(so‘m)</small></th>
+          <th rowspan="2">O‘rtacha oylik daromad<br><small>(so‘m)</small></th>
+          <th colspan="8" class="grp">Ustamalar</th>
+          <th colspan="2" class="grp">Miqdori</th>
+          <th rowspan="2">Mukofot hisoblash tartibi</th>
+          <th colspan="7" class="grp">Mukofotlar</th>
+          <th colspan="2" class="grp">Miqdori</th>
+          <th rowspan="2">Jami ustama va mukofot<br><small>(so‘m)</small></th>
+        </tr>
+        <tr>
+          <th>Ustama hisoblash tartibi</th>
+          {% for key, label in ustama_fields %}<th>{{ label }}<br><small>(%)</small></th>{% endfor %}
+          <th>Foizda</th>
+          <th>So‘mda</th>
+          {% for key, label in mukofot_fields %}<th>{{ label }}<br><small>(%)</small></th>{% endfor %}
+          <th>Foizda</th>
+          <th>So‘mda</th>
+        </tr>
+      </thead>
       <tbody>
         {% for item in lined %}
-        <tr>
-          <td>{{ forloop.counter }}</td>
-          <td class="cell-auto">{{ item.snap.full_name }}</td>
-          <td class="cell-auto">{{ item.snap.department_name }}</td>
-          <td class="cell-auto">{{ item.snap.position }}</td>
-          <td class="cell-auto">{{ item.snap.pinfl }}</td>
-          <td class="cell-auto">{{ item.v.oklad }}</td>
-          <td class="cell-auto">{{ item.v.avg }}</td>
-          <td>
-            <select class="cell-manual" name="row_{{ item.row.pk }}_ustama_base">
-              {% for opt in bonus_calc_bases %}
-                <option value="{{ opt }}" {% if item.v.ustama_base == opt or not item.v.ustama_base and item.v.base == opt %}selected{% endif %}>{{ opt }}</option>
-              {% endfor %}
-            </select>
-          </td>
-          <td>
-            <select class="cell-manual" name="row_{{ item.row.pk }}_mukofot_base">
-              {% for opt in bonus_calc_bases %}
-                <option value="{{ opt }}" {% if item.v.mukofot_base == opt %}selected{% endif %}>{{ opt }}</option>
-              {% endfor %}
-            </select>
-          </td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_ustama_staj_pct" value="{{ item.v.ustama_staj_pct }}"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_ustama_malaka_pct" value="{{ item.v.ustama_malaka_pct }}"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_ustama_iqlim_pct" value="{{ item.v.ustama_iqlim_pct }}"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_ustama_zarar_pct" value="{{ item.v.ustama_zarar_pct }}"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_ustama_kpi_pct" value="{{ item.v.ustama_kpi_pct }}"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_ustama_other_pct" value="{{ item.v.ustama_other_pct }}"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_muk_quarter" value="{{ item.v.muk_quarter }}"></td>
-          <td><input class="cell-manual" name="row_{{ item.row.pk }}_muk_year" value="{{ item.v.muk_year }}"></td>
-          <td class="cell-auto">{{ item.v.total }}</td>
+        <tr data-emp="{{ item.id }}">
+          {% include 'hr/payroll/_prefix_td.html' %}
+          <td class="cell-auto num">{{ item.r.bonus.oklad|mny }}</td>
+          <td class="cell-auto num">{{ item.r.bonus.avg_monthly|mny }}</td>
+          {% ename item.id 'ustama_base' as nm_ub %}
+          <td>{% mselect nm_ub item.r.bonus.ustama_base bonus_bases 'w-lg' False %}</td>
+          {% for key, label in ustama_fields %}
+            {% ename item.id key as nm %}
+            <td>{% minput nm item.r.bonus.u|get:key|inp 'w-sm' 'text' '0' %}</td>
+          {% endfor %}
+          <td class="cell-auto num">{{ item.r.bonus.u_pct|pct }}%</td>
+          <td class="cell-auto num">{{ item.r.bonus.ustama|mny }}</td>
+          {% ename item.id 'mukofot_base' as nm_mb %}
+          <td>{% mselect nm_mb item.r.bonus.mukofot_base bonus_bases 'w-lg' False %}</td>
+          {% for key, label in mukofot_fields %}
+            {% ename item.id key as nm %}
+            <td>{% minput nm item.r.bonus.m|get:key|inp 'w-sm' 'text' '0' %}</td>
+          {% endfor %}
+          <td class="cell-auto num">{{ item.r.bonus.m_pct|pct }}%</td>
+          <td class="cell-auto num">{{ item.r.bonus.mukofot|mny }}</td>
+          <td class="cell-auto num"><b>{{ item.r.bonus.total|mny }}</b></td>
         </tr>
-        {% empty %}<tr><td colspan="18">Xodimlar yo‘q.</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="28">Xodimlar yo‘q.</td></tr>{% endfor %}
       </tbody>
     </table></div>
-    <div class="payroll-footer"><span>Jami: {{ total_count }} ta xodim</span>
-      <button class="btn btn-primary btn-sm" type="submit">Saqlash</button></div>
+    {% include 'hr/payroll/_foot.html' with save=1 %}
   </form>
 </section>
 {% endblock %}
