@@ -1,26 +1,61 @@
 {% extends 'base_app.html' %}
-{% block title %}{{ t.asset_inv }} — {{ t.brand }}{% endblock %}
+{% load static asset_extras %}
+{% block title %}{{ a.tab_inventory }} — {{ t.brand }}{% endblock %}
 {% block content %}
-<h1 class="page-title">{{ t.asset_inv }}</h1>
-<p class="page-sub">{{ t.mod_assets }}</p>
-<div class="toolbar"><button class="btn btn-primary btn-sm">{% icon 'plus' %}Inventarizatsiya</button></div>
-<div class="panel-card" style="padding:0;overflow:auto">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Inventar №</th><th>Nomi</th><th>Sana</th><th>Joyi</th>
-        <th>Mas'ul</th><th>Faktik</th><th>Yetishmovchilik</th><th>Ortiqchalik</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for a in assets %}
-      <tr>
-        <td>{{ a.inv }}</td><td>{{ a.name }}</td><td>01.04.2026</td>
-        <td>{{ a.place }}</td><td>{{ a.responsible }}</td>
-        <td>Bor</td><td>0</td><td>0</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+{% include 'assets/_chrome.html' %}
+<h2>{{ a.tab_inventory }}</h2>
+<div class="av-toolbar">
+  <a class="btn btn-outline btn-sm" href="?export=1">{{ a.excel_export }}</a>
+  <a class="btn btn-primary btn-sm" href="{% url 'asset_inventory_new' %}">+ {{ a.new_count }}</a>
+  <form method="get" class="grow"><input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_count }}"><button class="btn btn-outline btn-sm" type="submit" name="filters" value="1">{{ a.more_filters }}</button><button class="btn btn-primary btn-sm" type="submit">{{ a.search_btn }}</button></form>
 </div>
+{% include 'assets/_filters.html' with clear_url='/app/assets/inventory/' filter_kind='inventory' %}
+<h3>{{ a.counts_done }}</h3>
+<form method="post" action="{% url 'asset_inventory_bulk' %}">
+  {% csrf_token %}
+  <div class="av-toolbar">
+    <span data-selected-count>0 ta tanlandi</span>
+    <label>{{ a.bulk_action }}
+      <select name="bulk_action"><option value="confirm">Tasdiqlash</option><option value="cancel">Bekor qilish</option></select>
+    </label>
+    <span class="av-note">Tasdiqlash yoki bekor qilish</span>
+    <button class="btn btn-outline btn-sm" type="submit">{{ a.apply }}</button>
+  </div>
+  <div class="av-scroll panel-card">
+    <table class="av-table">
+      <thead><tr><th></th><th>T/R</th><th>Sana</th><th>INV raqami</th><th>Bo‘lim</th><th>Mas’ul</th><th>Komissiya</th><th>Hisob summasi</th><th>Haqiqiy summa</th><th>Farq</th><th>Sabab</th><th>Aybdor</th><th>Holati</th><th>Amallar</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><input type="checkbox" name="ids" value="{{ row.pk }}"></td>
+          <td>{{ forloop.counter }}</td>
+          <td>{{ row.counted_at|date:'d.m.Y' }}</td>
+          <td>{{ row.number }}</td>
+          <td>{{ row.departments }}</td>
+          <td>{{ row.mol_names }}</td>
+          <td>{{ row.members }}</td>
+          <td>{% if row.status == 'cancelled' %}—{% else %}{{ row.book_total|somf }}{% endif %}</td>
+          <td>{% if row.status == 'cancelled' %}—{% else %}{{ row.actual_total|somf }}{% endif %}</td>
+          <td>{% if row.status == 'cancelled' %}—{% else %}{{ row.difference|somf }}{% endif %}</td>
+          <td>{{ row.reason|default:"—" }}</td>
+          <td>{{ row.guilty|default:"—" }}</td>
+          <td><span class="av-badge {% if row.status == 'confirmed' %}ok{% elif row.status == 'cancelled' %}mute{% else %}warn{% endif %}">{% if row.status == 'confirmed' %}Tasdiqlangan{% elif row.status == 'cancelled' %}Bekor qilingan{% else %}Jarayonda{% endif %}</span></td>
+          <td>
+            <a class="btn btn-ghost btn-sm" href="{% url 'asset_inventory_edit' row.pk %}">{{ a.view }}</a>
+            {% if row.status == 'open' %}
+              <button class="btn btn-ghost btn-sm" form="confirm{{ row.pk }}" type="submit">Tasdiqlash</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</form>
+{% for row in rows %}
+  {% if row.status == 'open' %}
+    <form id="confirm{{ row.pk }}" method="post" action="{% url 'asset_inventory_confirm' row.pk %}">{% csrf_token %}</form>
+  {% endif %}
+{% endfor %}
 {% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}

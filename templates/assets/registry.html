@@ -1,35 +1,56 @@
 {% extends 'base_app.html' %}
-{% block title %}{{ t.asset_registry }} — {{ t.brand }}{% endblock %}
+{% load static asset_extras %}
+{% block title %}{{ a.tab_registry }} — {{ t.brand }}{% endblock %}
 {% block content %}
-<h1 class="page-title">{{ t.asset_registry }}</h1>
-<p class="page-sub">{{ t.mod_assets }}</p>
-<nav class="tabs">
-  <a href="?" class="{% if not active_group %}active{% endif %}">Barchasi</a>
-  {% for key, label in groups %}
-  <a href="?group={{ key }}" class="{% if active_group == key %}active{% endif %}">{{ label }}</a>
-  {% endfor %}
-</nav>
-<div class="toolbar"><button class="btn btn-primary btn-sm">{% icon 'plus' %}{{ t.add_new }}</button></div>
-<div class="panel-card" style="padding:0;overflow:auto">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Inventar №</th><th>Nomi</th><th>Turi</th><th>Xarid</th>
-        <th>Boshlang‘ich</th><th>Eskirish</th><th>Qoldiq</th>
-        <th>Joyi</th><th>Mas'ul</th><th>Holati</th>
-      </tr>
-    </thead>
+{% include 'assets/_chrome.html' %}
+<h2 class="page-title">{{ a.tab_registry }}</h2>
+<div class="av-toolbar">
+  <a class="btn btn-outline btn-sm" href="?export=1&year={{ av_year }}&month={{ av_month }}&q={{ q }}">{{ a.excel_export }}</a>
+  <form method="post" action="{% url 'asset_registry_upload' %}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <label class="btn btn-outline btn-sm">{{ a.excel_upload }}<input type="file" name="file" accept=".xlsx" hidden onchange="this.form.submit()"></label>
+  </form>
+  <a class="btn btn-ghost btn-sm" href="{% url 'asset_registry_template' %}">{{ a.excel_template }}</a>
+</div>
+<form class="av-toolbar" method="get">
+  <input type="hidden" name="year" value="{{ av_year }}"><input type="hidden" name="month" value="{{ av_month }}">
+  <input class="grow" type="search" name="q" value="{{ q }}" placeholder="{{ a.search_registry }}">
+  <button class="btn btn-outline btn-sm" type="submit" name="filters" value="1">{{ a.more_filters }}</button>
+  <button class="btn btn-primary btn-sm" type="submit">{{ a.search_btn }}</button>
+</form>
+{% include 'assets/_filters.html' with clear_url='/app/assets/' %}
+<div class="av-scroll panel-card">
+  <table class="av-table">
+    <thead><tr>
+      <th>{{ a.col_no }}</th><th>{{ a.col_inv }}</th><th>{{ a.col_mxik }}</th><th>{{ a.col_name }}</th><th>{{ a.col_type }}</th>
+      <th>{{ a.col_initial }}</th><th>{{ a.col_rate }}</th><th>{{ a.col_accum_pct }}</th><th>{{ a.col_method }}</th>
+      <th>{{ a.col_residual }}</th><th>{{ a.col_dept }}</th><th>{{ a.col_mol }}</th><th>{{ a.col_status }}</th>
+    </tr></thead>
     <tbody>
-      {% for a in assets %}
+      {% for row in rows %}
       <tr>
-        <td>{{ a.inv }}</td><td>{{ a.name }}{% if a.source == 'my.soliq.uz' %} <span class="badge">soliq</span>{% endif %}</td>
-        <td>{{ a.type_label }}</td><td>{{ a.buy_date }}</td>
-        <td>{{ a.initial }}</td><td>{{ a.rate }}</td><td>{{ a.residual }}</td>
-        <td>{{ a.place }}</td><td>{{ a.responsible }}</td>
-        <td><span class="badge ok">{{ a.status }}</span></td>
+        <td>{{ forloop.counter }}</td>
+        <td>{{ row.obj.inv_number }}</td>
+        <td>{{ row.obj.mxik|default:"—" }}</td>
+        <td>{{ row.obj.name }}</td>
+        <td>{{ row.type }}<br><small>{{ row.obj.gl_account }}</small></td>
+        <td>{{ row.initial|somf }}</td>
+        <td>{{ row.obj.annual_rate|floatformat:0 }}%</td>
+        <td>{{ row.pct }}%</td>
+        <td>{{ row.obj.method }}</td>
+        <td>{{ row.residual|somf }}</td>
+        <td>{{ row.obj.department }}</td>
+        <td>{{ row.obj.mol_name }}</td>
+        <td><span class="av-badge {% if row.obj.status == 'active' %}ok{% elif row.obj.status == 'finished' %}mute{% else %}warn{% endif %}">{{ row.status }}</span>
+          <a class="btn btn-ghost btn-sm" href="{% url 'asset_card' row.obj.pk %}" title="{{ a.view }}">{{ a.view }}</a></td>
       </tr>
+      {% empty %}
+      <tr><td colspan="13">Ma’lumot yo‘q</td></tr>
       {% endfor %}
     </tbody>
+    <tfoot><tr><td colspan="5">{{ a.total }}</td><td>{{ total_initial|somf }}</td><td colspan="3"></td><td>{{ total_residual|somf }}</td><td colspan="3"></td></tr></tfoot>
   </table>
 </div>
+<p class="av-note">{{ a.total }}: {{ rows|length }} {{ a.count_assets }}</p>
 {% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}

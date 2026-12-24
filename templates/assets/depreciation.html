@@ -1,25 +1,90 @@
 {% extends 'base_app.html' %}
-{% block title %}{{ t.asset_depr }} — {{ t.brand }}{% endblock %}
+{% load static asset_extras %}
+{% block title %}{{ a.tab_depr }} — {{ t.brand }}{% endblock %}
 {% block content %}
-<h1 class="page-title">{{ t.asset_depr }}</h1>
-<p class="page-sub">{{ t.mod_assets }}</p>
-<div class="panel-card" style="padding:0;overflow:auto">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Inventar №</th><th>Nomi</th><th>Boshlang‘ich</th><th>Norma</th>
-        <th>Oylik</th><th>Yillik</th><th>Jamg‘arilgan</th><th>Qoldiq</th>
-      </tr>
-    </thead>
+{% include 'assets/_chrome.html' %}
+<h2>{{ a.tab_depr }} <small>{{ period_label }}</small></h2>
+<div class="av-toolbar">
+  <a class="btn btn-outline btn-sm" href="?export=1&year={{ av_year }}&month={{ av_month }}">{{ a.excel_export }}</a>
+  <form method="get" class="grow"><input type="hidden" name="year" value="{{ av_year }}"><input type="hidden" name="month" value="{{ av_month }}"><input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_depr }}"><button class="btn btn-outline btn-sm" type="submit" name="filters" value="1">{{ a.more_filters }}</button><button class="btn btn-primary btn-sm" type="submit">{{ a.search_btn }}</button></form>
+  {% if not forecast %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="year" value="{{ av_year }}"><input type="hidden" name="month" value="{{ av_month }}"><button class="btn btn-primary btn-sm" type="submit">{{ a.post_month }}</button></form>
+  {% endif %}
+</div>
+{% include 'assets/_filters.html' with clear_url='/app/assets/depreciation/' %}
+<div class="av-kpis">
+  <div class="av-kpi">{{ a.active_count }}<b>{{ active_count }}</b></div>
+  <div class="av-kpi">{{ a.month_depr }}<b>{{ totals.monthly|somf }} so‘m</b></div>
+  <div class="av-kpi">{{ a.tax_deduct }}<b>{{ tax_kpi }}</b></div>
+</div>
+<div class="av-scroll panel-card">
+  <table class="av-table">
+    <thead><tr><th>T/R</th><th>Inventar</th><th>Nomi</th><th>Schyot (AV / Eskirish)</th><th>Xarajat schyoti</th><th>Boshlang‘ich</th><th>Qolgan muddat</th><th>Yillik norma</th><th>Oylik amortizatsiya</th><th>Yig‘ilgan</th><th>Qoldiq</th><th>Holati / Amallar</th></tr></thead>
     <tbody>
-      {% for a in assets %}
+      {% for row in rows %}
       <tr>
-        <td>{{ a.inv }}</td><td>{{ a.name }}</td><td>{{ a.initial }}</td><td>{{ a.rate }}</td>
-        <td>—</td><td>—</td><td>—</td><td>{{ a.residual }}</td>
+        <td>{{ forloop.counter }}</td>
+        <td>{{ row.obj.inv_number }}</td>
+        <td>{{ row.obj.name }}</td>
+        <td>{{ row.obj.gl_account }} / {{ row.obj.accum_account }}</td>
+        <td>{{ row.obj.expense_account }}</td>
+        <td>{{ row.obj.gross_value|somf }}</td>
+        <td>{{ row.remaining }}</td>
+        <td>{{ row.obj.annual_rate|floatformat:0 }}%</td>
+        <td>{{ row.monthly|somf }}</td>
+        <td>{{ row.accumulated|somf }}</td>
+        <td>{{ row.residual|somf }}</td>
+        <td>
+          <span class="av-badge {% if row.obj.status == 'active' %}ok{% elif row.obj.status == 'finished' %}mute{% else %}warn{% endif %}">{{ row.status }}</span>
+          <button class="btn btn-ghost btn-sm" type="button" data-open="consModal" data-title="{{ row.obj.inv_number }} · {{ row.obj.name }}" data-action="{% url 'asset_conserve' row.obj.pk %}" data-status="{{ row.obj.status }}" data-excel="{% url 'asset_conserve_excel' row.obj.pk %}" data-events='{{ row.events|tojson }}'>{{ a.view }}</button>
+          {% if row.obj.status == 'finished' %}
+            <button class="btn btn-ghost btn-sm" type="button" disabled>Pauza</button>
+          {% else %}
+            <button class="btn btn-ghost btn-sm" type="button" data-open="pauseModal" data-action="{% url 'asset_conserve' row.obj.pk %}" data-title="{{ row.obj.inv_number }}">Pauza</button>
+          {% endif %}
+        </td>
       </tr>
       {% endfor %}
     </tbody>
+    <tfoot><tr><td colspan="5">{{ a.total }}</td><td>{{ totals.initial|somf }}</td><td colspan="2"></td><td>{{ totals.monthly|somf }}</td><td>{{ totals.accum|somf }}</td><td>{{ totals.residual|somf }}</td><td></td></tr></tfoot>
   </table>
 </div>
-<p class="muted-note">{{ t.placeholder }}</p>
+<p class="av-note">{{ a.depr_note_1 }}</p>
+<p class="av-note">{{ a.depr_note_2 }}</p>
+<div class="av-modal" id="pauseModal">
+  <div class="av-dialog av-form">
+    <h3>Konservatsiyaga o‘tkazish</h3>
+    <form method="post" data-action-template>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="start">
+      <label>Konservatsiya sanasi *<input type="date" name="event_date" required value="{{ today|date:'Y-m-d' }}"></label>
+      <label>Buyruq raqami *<input name="order_number" required></label>
+      <label>Sabab *<input name="reason" required></label>
+      <div class="av-actions"><button type="button" class="btn btn-outline" data-close>{{ a.cancel }}</button><button class="btn btn-primary" type="submit">{{ a.save }}</button></div>
+    </form>
+  </div>
+</div>
+<div class="av-modal" id="consModal">
+  <div class="av-dialog">
+    <h3>Konservatsiya</h3>
+    <p data-title></p>
+    <p><span class="av-badge" data-cons-badge></span></p>
+    <button class="btn btn-outline btn-sm" type="button" data-cons-start>Konservatsiyaga o‘tkazish</button>
+    <form method="post" data-action-template class="av-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="return">
+      <label>Sana<input type="date" name="event_date" value="{{ today|date:'Y-m-d' }}"></label>
+      <label>Buyruq raqami<input name="order_number"></label>
+      <label>Sabab<input name="reason"></label>
+      <div class="av-actions">
+        <button class="btn btn-outline" type="button" data-close>{{ a.close }}</button>
+        <button class="btn btn-primary" type="submit" data-cons-return>Konservatsiyadan qaytarish</button>
+      </div>
+    </form>
+    <h4>Konservatsiya tarixi</h4>
+    <p><a data-cons-excel href="#">Excelga eksport qilish</a></p>
+    <table class="av-table"><thead><tr><th>Sana</th><th>Amal</th><th>Buyruq raqami</th><th>Sabab</th></tr></thead><tbody data-cons-history></tbody></table>
+  </div>
+</div>
 {% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}

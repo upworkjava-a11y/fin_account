@@ -1,0 +1,36 @@
+{% extends 'base_app.html' %}
+{% load static asset_extras %}
+{% block title %}{{ a.tab_archive }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'assets/_chrome.html' %}
+<h2>{{ a.tab_archive }}</h2>
+<div class="av-toolbar">
+  <a class="btn btn-outline btn-sm" href="?export=1">{{ a.excel_export }}</a>
+  <a class="btn btn-outline btn-sm" href="{% url 'asset_postings' %}">{{ a.postings }}</a>
+</div>
+<div class="av-scroll panel-card">
+  <table class="av-table">
+    <thead><tr><th>Inventar</th><th>Nomi</th><th>MXIK</th><th>Saqlash joyi</th><th>MOL</th><th>Chiqim dalolatnomasi</th><th>Chiqim sanasi</th><th>Boshlang‘ich</th><th>Yig‘ilgan</th><th>Qoldiq</th><th>Holati</th><th>Amallar</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ row.inv_number }}</td><td>{{ row.name }}</td><td>{{ row.mxik }}</td>
+        <td>{{ row.warehouse.name|default:"—" }}</td><td>{{ row.mol_name }}</td>
+        <td>{{ row.archive_act }}</td><td>{{ row.archive_date|date:'d.m.Y' }}</td>
+        <td>{{ row.gross_value|somf }}</td><td>{{ row.accumulated|somf }}</td><td>{{ row.residual|somf }}</td>
+        <td><span class="av-badge mute">Arxiv</span></td>
+        <td>
+          <a href="{% url 'asset_archive_form' row.pk 'sale' %}">{{ a.sale }}</a> ·
+          <a href="{% url 'asset_archive_form' row.pk 'free' %}">{{ a.free }}</a> ·
+          <a href="{% url 'asset_archive_form' row.pk 'return' %}">{{ a.return_service }}</a> ·
+          <a href="{% url 'asset_archive_form' row.pk 'util' %}">{{ a.utilize }}</a>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="12">Arxiv bo‘sh</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}

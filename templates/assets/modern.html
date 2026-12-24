@@ -1,0 +1,81 @@
+{% extends 'base_app.html' %}
+{% load static asset_extras %}
+{% block title %}{{ a.tab_modern }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'assets/_chrome.html' %}
+<h2>{{ a.tab_modern }}</h2>
+<div class="av-toolbar">
+  <a class="btn btn-outline btn-sm" href="?export=1">{{ a.excel_export }}</a>
+  <form method="get" class="grow"><input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_registry }}"><button class="btn btn-outline btn-sm" type="submit" name="filters" value="1">{{ a.more_filters }}</button><button class="btn btn-primary btn-sm" type="submit">{{ a.search_btn }}</button></form>
+</div>
+{% include 'assets/_filters.html' with clear_url='/app/assets/modernization/' %}
+<p class="av-note">{{ a.modern_info }}</p>
+<div class="av-scroll panel-card">
+  <table class="av-table">
+    <thead><tr><th>T/R</th><th>Inventar raqami</th><th>MXIK kodi</th><th>Nomi</th><th>Qolgan muddat (oy)</th><th>Qoldiq qiymati</th><th>Modernizatsiya summasi</th><th>Jami asosiy vosita summasi</th><th>Amallar</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td>{{ row.obj.inv_number }}</td>
+        <td>{{ row.obj.mxik|default:"—" }}</td>
+        <td>{{ row.obj.name }}</td>
+        <td>{{ row.obj.remaining_months }}</td>
+        <td>{{ row.residual|somf }}</td>
+        <td>{{ row.obj.modernization_total|somf }}</td>
+        <td>{{ row.total|somf }}</td>
+        <td><button class="btn btn-outline btn-sm" type="button" data-open="modModal" data-action="{% url 'asset_modern_save' row.obj.pk %}" data-title="{{ row.obj.inv_number }} · {{ row.obj.name }}" data-residual="{{ row.obj.residual|plain }}" data-months="{{ row.obj.remaining_months }}" data-history="{% url 'asset_modern_history' row.obj.pk %}" data-rows='{{ row.history|tojson }}'>+ {{ a.add_info }}</button></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="5">{{ a.total }}</td><td>{{ tot_res|somf }}</td><td>{{ tot_mod|somf }}</td><td>{{ tot_all|somf }}</td><td></td></tr></tfoot>
+  </table>
+</div>
+<div class="av-modal" id="modModal">
+  <div class="av-dialog av-form">
+    <h3>Modernizatsiya ma’lumotlari</h3>
+    <p data-title></p>
+    <form method="post" data-action-template>
+      {% csrf_token %}
+      <div class="av-grid">
+        <section class="av-section">
+          <h2>Modernizatsiya qilish</h2>
+          <div data-mod-rows>
+            <label>Modernizatsiya sanasi<input type="date" name="mod_date" value="{{ today|date:'Y-m-d' }}"></label>
+            <label>Modernizatsiya nomi<input name="mod_name"></label>
+            <label>Modernizatsiya summasi<input name="mod_amount" value="0"></label>
+          </div>
+          <button class="btn btn-outline btn-sm" type="button" data-mod-more>+ Yana modernizatsiya qo‘shish</button>
+        </section>
+        <section class="av-section">
+          <h2>Muddat qo‘shish</h2>
+          <label>Dalolatnoma raqami<input name="act_number"></label>
+          <label>Dalolatnoma sanasi<input type="date" name="act_date" value="{{ today|date:'Y-m-d' }}"></label>
+          <label>Qo‘shiladigan muddat (oy)<input name="added_months" value="0"></label>
+        </section>
+      </div>
+      <p class="av-note">Bitta blokni yoki ikkalasini to‘ldirish mumkin.</p>
+      <p>Tasdiqlashdan oldingi hisob</p>
+      <p>Qoldiq qiymat: <b data-mod-residual>0</b> so‘m</p>
+      <p>Qolgan muddat: <b data-mod-months>0</b> oy</p>
+      <h3>Modernizatsiya va muddat o‘zgarishlari tarixi</h3>
+      <ul data-mod-history></ul>
+      <div class="av-actions">
+        <button class="btn btn-outline" type="button" data-close>{{ a.cancel }}</button>
+        <a class="btn btn-outline" id="histLink" href="#">Tarixni Excelga eksport qilish</a>
+        <button class="btn btn-outline" type="submit" name="draft" value="1">Qoralama</button>
+        <button class="btn btn-primary" type="submit">{{ a.confirm }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+document.querySelectorAll('[data-history]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var link = document.getElementById('histLink');
+    if (link) link.href = btn.dataset.history;
+  });
+});
+</script>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}

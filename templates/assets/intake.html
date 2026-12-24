@@ -1,0 +1,82 @@
+{% extends 'base_app.html' %}
+{% load static asset_extras %}
+{% block title %}{{ a.tab_intake }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'assets/_chrome.html' %}
+<h2>{{ a.tab_intake }}</h2>
+<form method="post" action="{% url 'asset_commission_bulk' %}" id="bulkForm">
+  {% csrf_token %}
+  <div class="av-toolbar">
+    <a class="btn btn-primary btn-sm" href="{% url 'asset_intake_new' %}">+ {{ a.new_intake }}</a>
+    <button class="btn btn-outline btn-sm" type="button" data-open="bulkModal">{{ a.bulk_commission }}</button>
+    <span data-selected-count>0 {{ a.selected }}</span>
+    <a class="btn btn-outline btn-sm" href="?export=1">{{ a.excel_export }}</a>
+  </div>
+  <div class="av-toolbar">
+    <input class="grow" form="intakeSearch" type="search" name="q" value="{{ q }}" placeholder="{{ a.search_registry }}">
+    <select form="intakeSearch" name="warehouse" onchange="this.form.submit()">
+      <option value="">{{ a.all_warehouses }}</option>
+      {% for wh in av_warehouses %}<option value="{{ wh.pk }}" {% if warehouse_id == wh.pk|stringformat:'s' %}selected{% endif %}>{{ wh.name }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-outline btn-sm" form="intakeSearch" type="submit" name="filters" value="1">{{ a.more_filters }}</button>
+    <button class="btn btn-primary btn-sm" form="intakeSearch" type="submit">{{ a.search_btn }}</button>
+  </div>
+  <div class="av-scroll panel-card">
+    <table class="av-table">
+      <thead><tr><th></th><th>T/R</th><th>Inventar raqami</th><th>MXIK kodi</th><th>Nomi</th><th>Turi</th><th>Xarid qiymati</th><th>Xarid sanasi</th><th>Ombor</th><th>MOL</th><th>Holati</th><th>Amallar</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><input type="checkbox" name="ids" value="{{ row.pk }}"></td>
+          <td>{{ forloop.counter }}</td>
+          <td>{{ row.inv_number }}</td><td>{{ row.mxik }}</td><td>{{ row.name }}</td>
+          <td>Uskuna<br><small>{{ row.gl_account }}</small></td>
+          <td>{{ row.purchase_cost|somf }}</td>
+          <td>{{ row.purchase_date|date:'d.m.Y' }}</td>
+          <td>{{ row.warehouse.name|default:"—" }}</td>
+          <td>{{ row.mol_name }}</td>
+          <td><span class="av-badge warn">{{ a.status_warehouse }}</span></td>
+          <td>
+            <a class="btn btn-ghost btn-sm" href="{% url 'asset_card' row.pk %}">{{ a.view }}</a>
+            <button class="btn btn-ghost btn-sm" type="button" data-open="oneModal" data-action="{% url 'asset_commission' row.pk %}" data-title="{{ row.inv_number }} · {{ row.name }}">Kiritish</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr><td colspan="6">Jami: {{ rows|length }} {{ a.count_items }}</td><td>{{ total|somf }}</td><td colspan="5"></td></tr></tfoot>
+    </table>
+  </div>
+  <div class="av-modal" id="bulkModal">
+    <div class="av-dialog av-form">
+      <h3>{{ a.bulk_commission }}</h3>
+      <div class="av-grid">
+        <label>Bo‘linma<select name="department">{% for d in av_departments %}<option>{{ d }}</option>{% endfor %}</select></label>
+        <label>MOL<select name="mol_name">{% for p in av_people %}<option>{{ p }}</option>{% endfor %}</select></label>
+        <label>Ekspluatatsiya sanasi<input type="date" name="commissioned_on" value="{{ today|date:'Y-m-d' }}"></label>
+        <label>Yillik norma %<input name="annual_rate" value="20"></label>
+        <label>Xarajat schyoti<select name="expense_account"><option>2010</option><option>9410</option><option selected>9420</option></select></label>
+      </div>
+      <div class="av-actions"><button type="button" class="btn btn-outline" data-close>{{ a.cancel }}</button><button class="btn btn-primary" type="submit">{{ a.confirm }}</button></div>
+    </div>
+  </div>
+</form>
+<form id="intakeSearch" method="get"></form>
+{% include 'assets/_filters.html' with clear_url='/app/assets/intake/' filter_kind='intake' %}
+<div class="av-modal" id="oneModal">
+  <div class="av-dialog av-form">
+    <h3 data-title>Ekspluatatsiyaga kiritish</h3>
+    <form method="post" data-action-template>
+      {% csrf_token %}
+      <div class="av-grid">
+        <label>Bo‘linma<select name="department">{% for d in av_departments %}<option>{{ d }}</option>{% endfor %}</select></label>
+        <label>MOL<select name="mol_name">{% for p in av_people %}<option>{{ p }}</option>{% endfor %}</select></label>
+        <label>Sana<input type="date" name="commissioned_on" value="{{ today|date:'Y-m-d' }}"></label>
+        <label>Yillik norma %<input name="annual_rate" value="20"></label>
+        <label>Xarajat schyoti<select name="expense_account"><option>2010</option><option>9410</option><option selected>9420</option></select></label>
+      </div>
+      <div class="av-actions"><button type="button" class="btn btn-outline" data-close>{{ a.cancel }}</button><button class="btn btn-primary" type="submit">{{ a.confirm }}</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}

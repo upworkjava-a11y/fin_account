@@ -9,6 +9,7 @@
   <link rel="preload" href="{% static 'fonts/inter-latin-ext-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'css/finaccount.css' %}?v=hr6f">
   <link rel="stylesheet" href="{% static 'css/ui.css' %}?v=hr6f">
+  {% block extra_head %}{% endblock %}
   <script>
     try { if (localStorage.getItem('fa.sidebar') === 'collapsed') document.documentElement.classList.add('sidebar-collapsed'); } catch (e) {}
   </script>

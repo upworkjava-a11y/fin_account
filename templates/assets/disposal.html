@@ -1,0 +1,56 @@
+{% extends 'base_app.html' %}
+{% load static asset_extras %}
+{% block title %}{{ a.tab_disposal }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'assets/_chrome.html' %}
+<h2>{{ a.tab_disposal }}</h2>
+<div class="av-toolbar">
+  <a class="btn btn-outline btn-sm" href="?export=1">{{ a.excel_export }}</a>
+  <form method="get" class="grow"><input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_disposal }}"><button class="btn btn-outline btn-sm" type="submit" name="filters" value="1">{{ a.more_filters }}</button><button class="btn btn-primary btn-sm" type="submit">{{ a.search_btn }}</button></form>
+</div>
+{% include 'assets/_filters.html' with clear_url='/app/assets/disposal/' %}
+<div class="av-bars">
+  <div>{{ a.status_active }}: {{ active_n }}<div class="av-bar"><span style="width:{% widthratio active_n rows|length 100 %}%"></span></div></div>
+  <div>{{ a.status_finished }}: {{ finished_n }}<div class="av-bar mute"><span style="width:{% widthratio finished_n rows|length 100 %}%"></span></div></div>
+</div>
+<div class="av-scroll panel-card">
+  <table class="av-table">
+    <thead><tr><th>T/R</th><th>Inventar</th><th>Nomi</th><th>Boshlang‘ich</th><th>Yig‘ilgan</th><th>Qoldiq</th><th>Qolgan muddat</th><th>Holati</th><th>Amallar</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ forloop.counter }}</td><td>{{ row.inv_number }}</td><td>{{ row.name }}</td>
+        <td>{{ row.gross_value|somf }}</td><td>{{ row.accumulated|somf }}</td><td>{{ row.residual|somf }}</td><td>{{ row.remaining_months }}</td>
+        <td><span class="av-badge {% if row.status == 'finished' %}mute{% else %}ok{% endif %}">{% if row.status == 'finished' %}{{ a.status_finished }}{% else %}{{ a.status_active }}{% endif %}</span></td>
+        <td><button class="btn btn-ghost btn-sm" type="button" data-open="dispModal" data-action="{% url 'asset_dispose' row.pk %}" data-title="{{ row.inv_number }} · {{ row.name }}" data-initial="{{ row.gross_value|plain }}" data-accum="{{ row.accumulated|plain }}" data-residual="{{ row.residual|plain }}">Chiqim</button></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="av-modal" id="dispModal">
+  <div class="av-dialog av-form">
+    <h3>Chiqim qilish</h3>
+    <p data-title></p>
+    <p>Boshlang‘ich qiymati: <span data-fill="initial"></span> so‘m</p>
+    <p>Yig‘ilgan amortizatsiya: <span data-fill="accum"></span> so‘m</p>
+    <p>Qoldiq qiymati: <span data-fill="residual"></span> so‘m</p>
+    <form method="post" data-action-template>
+      {% csrf_token %}
+      <div class="av-grid">
+        <label>Chiqim sanasi<input type="date" name="event_date" value="{{ today|date:'Y-m-d' }}"></label>
+        <label>Chiqim qilish turi<select name="disposal_type">{% for tname in av_disposal_types %}<option>{{ tname }}</option>{% endfor %}</select></label>
+        <label>Chiqim sababi<input name="reason"></label>
+        <label>Dalolatnoma raqami<input name="act_number" value="CH-001"></label>
+        <label>Dalolatnoma sanasi<input type="date" name="act_date" value="{{ today|date:'Y-m-d' }}"></label>
+        <label>Komissiya tomonidan baholangan chiqim qiymati<input name="assessed_value" value="0"></label>
+        <label>Qabul qiluvchi bo‘lim<select name="to_department">{% for wh in av_warehouses %}<option>{{ wh.name }}</option>{% endfor %}{% for d in av_departments %}<option>{{ d }}</option>{% endfor %}</select></label>
+        <label>Topshiruvchi<select name="from_person">{% for p in av_people %}<option>{{ p }}</option>{% endfor %}</select></label>
+        <label>Qabul qiluvchi<select name="to_person">{% for p in av_people %}<option>{{ p }}</option>{% endfor %}</select></label>
+      </div>
+      <div class="av-actions"><button type="button" class="btn btn-outline" data-close>{{ a.cancel }}</button><button class="btn btn-primary" type="submit">{{ a.confirm }}</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}

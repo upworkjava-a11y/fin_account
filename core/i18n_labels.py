@@ -17,7 +17,7 @@ _UZ = {
     'mod_payments': "To'lovlar va solishtirma",
     'mod_payments_desc': "Soliq to'lovlari va kontragent solishtirmasi",
     'mod_assets': 'Asosiy vositalar',
-    'mod_assets_desc': 'Reyestr, amortizatsiya va inventarizatsiya',
+    'mod_assets_desc': 'Reyestr, kirim, amortizatsiya, ijara va inventarizatsiya',
     'mod_tmz': 'Inventar va TMZ',
     'mod_tmz_desc': 'Reyestr, kirim-chiqim, omborlar',
     'mod_ehf': 'EHF',

@@ -1,0 +1,143 @@
+{% extends 'base_app.html' %}
+{% load static asset_extras %}
+{% block title %}{{ a.tab_archive }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'assets/_chrome.html' %}
+<p><a class="btn btn-outline btn-sm" href="{% url 'asset_archive' %}">Arxivga qaytish</a>
+  {% if doc.status == 'draft' %}<span class="av-badge warn">Qoralama</span>{% else %}<span class="av-badge ok">Tasdiqlangan</span>{% endif %}
+</p>
+<div class="av-split">
+  <section class="av-section">
+    <h2>Mulk ma’lumotlari</h2>
+    <p>Inventar raqami: {{ asset.inv_number }}</p>
+    <p>Inventar nomi: {{ asset.name }}</p>
+    <p>MXIK kodi: {{ asset.mxik }}</p>
+    <p>Saqlash joyi: {{ asset.warehouse.name|default:"—" }}</p>
+    <p>Moddiy javobgar shaxs: {{ asset.mol_name }}</p>
+    <p>Chiqim dalolatnomasi: {{ asset.archive_act }} · {{ asset.archive_date|date:'d.m.Y' }}</p>
+    <p>Boshlang‘ich qiymat: {{ asset.gross_value|somf }} so‘m</p>
+    <p>Jamg‘arilgan amortizatsiya: {{ asset.accumulated|somf }} so‘m</p>
+    <p>Qoldiq qiymat: {{ asset.residual|somf }} so‘m</p>
+  </section>
+  <form class="av-form av-section" method="post" data-archive-form data-kind="{{ kind }}" data-residual="{{ asset.residual|plain }}">
+    {% csrf_token %}
+    {% if kind == 'sale' %}
+      <h2>Xaridor va sotuv shartlari</h2>
+      <label>Turi<select name="buyer_type"><option>Yuridik shaxs</option><option>YaTT</option><option>Jismoniy shaxs</option></select></label>
+      <label>Tashkilot yoki shaxs nomi *<input name="buyer" value="{{ payload.buyer|default:'' }}" required></label>
+      <label>STIR *<input name="stir" value="{{ payload.stir|default:'' }}" required></label>
+      <label>Sotuv narxi (QQSsiz) *<input name="price" value="{{ payload.price|default:'' }}" required></label>
+      <label>QQS<select name="vat_rate"><option value="12">12%</option><option value="0">0%</option></select></label>
+      <p>QQS summasi: <span data-sale-vat>{{ sale_vat|somf }}</span> so‘m · Jami: <span data-sale-total>{{ sale_total|somf }}</span> so‘m</p>
+      <p class="av-note">Dastlabki moliyaviy natija: <span data-sale-profit>{{ sale_profit|somf }}</span> so‘m <span data-sale-sign>{% if sale_profit >= 0 %}(Foyda){% else %}(Zarar){% endif %}</span></p>
+      <p class="av-note">Soliq xarajati hisobga olinmagan</p>
+      <label>Dalolatnoma raqami<input name="act_number" value="{{ payload.act_number|default:'AV-SOT-008/2026' }}"></label>
+      <label>Sana<input type="date" name="act_date" value="{{ payload.act_date|default:today|date:'Y-m-d' }}"></label>
+    {% elif kind == 'free' %}
+      <h2>Oluvchi ma’lumotlari</h2>
+      <label>Turi<select name="buyer_type"><option>Yuridik shaxs</option><option>YaTT</option><option>Jismoniy shaxs</option></select></label>
+      <label>Tashkilot yoki shaxs nomi *<input name="buyer" value="{{ payload.buyer|default:'' }}" required></label>
+      <label>STIR *<input name="stir" value="{{ payload.stir|default:'' }}" required></label>
+      <label>Beg‘araz berish asosi *<input name="basis" value="{{ payload.basis|default:'' }}" required></label>
+      <label>Bozor (baholangan) qiymati<input name="market" value="{% if payload.market %}{{ payload.market }}{% else %}{{ asset.residual|plain }}{% endif %}"></label>
+      <label>QQS stavkasi<select name="vat_rate"><option value="12">12%</option><option value="0">0%</option></select></label>
+      <p>Hisoblangan QQS: <span data-free-vat>{{ free_vat|somf }}</span> so‘m · Jami hisobiy xarajat: <span data-free-total>{{ free_total|somf }}</span> so‘m</p>
+      <p class="av-note">Namuna: qoldiq qiymat + hisoblangan QQS</p>
+      <p>Oluvchidan undiriladigan to‘lov: 0 so‘m</p>
+      <label>Dalolatnoma raqami<input name="act_number" value="{{ payload.act_number|default:'AV-BB-008/2026' }}"></label>
+      <label>Sana<input type="date" name="act_date" value="{{ payload.act_date|default:today|date:'Y-m-d' }}"></label>
+    {% elif kind == 'return' %}
+      <h2>Modernizatsiya ma’lumotlari</h2>
+      <label>Sana va vaqt<input name="when" value="{{ payload.when|default:'' }}"></label>
+      <label>Sabab<input name="reason" value="{{ payload.reason|default:'' }}"></label>
+      <label>Ish bajarish usuli<select name="work_mode"><option>O‘z kuchimiz bilan</option><option selected>Tashqi tashkilot</option></select></label>
+      <label>Pudratchi<input name="contractor" value="{{ payload.contractor|default:'' }}"></label>
+      <label>STIR<input name="stir" value="{{ payload.stir|default:'' }}"></label>
+      <label>Izoh<input name="note" value="{{ payload.note|default:'' }}"></label>
+      <div class="av-grid" data-line-grid>
+        {% if lines %}
+          {% for line in lines %}
+          <input name="line_name" placeholder="Nomi" value="{{ line.name }}">
+          <input name="line_unit" value="{{ line.unit }}">
+          <input name="line_qty" value="{{ line.qty|plain }}">
+          <input name="line_price" value="{{ line.price|plain }}">
+          {% endfor %}
+        {% else %}
+          <input name="line_name" placeholder="Nomi" value="Elektr dvigatel">
+          <input name="line_unit" value="dona">
+          <input name="line_qty" value="1">
+          <input name="line_price" value="4000000">
+          <input name="line_name" placeholder="Nomi" value="Boshqaruv bloki">
+          <input name="line_unit" value="dona">
+          <input name="line_qty" value="1">
+          <input name="line_price" value="2000000">
+          <input name="line_name" placeholder="Nomi" value="Montaj xizmati">
+          <input name="line_unit" value="xizmat">
+          <input name="line_qty" value="1">
+          <input name="line_price" value="1000000">
+        {% endif %}
+      </div>
+      {% if doc.status == 'draft' %}<button class="btn btn-outline btn-sm" type="button" data-add-line>+ Qator qo‘shish</button>{% endif %}
+      <p>Jami: <span data-line-total>{{ line_total|somf }}</span> so‘m</p>
+      <label>Qabul qiluvchi bo‘linma<select name="department">{% for d in av_departments %}<option {% if payload.department == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
+      <label>Moddiy javobgar shaxs<select name="mol">{% for p in av_people %}<option {% if payload.mol == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+      <label>Foydali xizmat muddati<input name="life_months" value="{{ payload.life_months|default:'36' }}"></label>
+      <label>Xarajat schyoti<select name="expense_account"><option>2010</option><option>9410</option><option>9420</option></select></label>
+      <label>Sana<input type="date" name="act_date" value="{{ payload.act_date|default:today|date:'Y-m-d' }}"></label>
+      <p>Eski qoldiq: {{ asset.residual|somf }} · Yangi balans tasdiqlanganda materiallar yig‘indisi bo‘ladi.</p>
+    {% else %}
+      <h2>Utilizatsiya dalolatnomasi</h2>
+      <label>Dalolatnoma raqami<input name="act_number" value="{{ payload.act_number|default:'UTL-004/2026' }}"></label>
+      <label>Sana<input type="date" name="act_date" value="{{ payload.act_date|default:today|date:'Y-m-d' }}"></label>
+      <label>Sabab<input name="reason" value="{{ payload.reason|default:'Jismoniy eskirish' }}"></label>
+      <label>Usul<select name="method"><option>O‘z kuchimiz bilan</option><option selected>Tashqi tashkilot orqali</option></select></label>
+      <label>Xizmat ko‘rsatuvchi tashkilot<input name="vendor" value="{{ payload.vendor|default:'' }}"></label>
+      <label>STIR<input name="stir" value="{{ payload.stir|default:'' }}"></label>
+      <label>Xizmat qiymati<input name="service_cost" value="{{ payload.service_cost|default:'400000' }}"></label>
+      <label><input type="checkbox" name="scrap" value="1" {% if not payload or payload.scrap %}checked{% endif %}> Utilizatsiyadan yaroqli ehtiyot qism yoki metallolom olindi</label>
+      <div data-scrap-block>
+      <label>Qaysi omborga<select name="scrap_warehouse">{% for wh in av_warehouses %}<option {% if payload.scrap_warehouse == wh.name %}selected{% endif %}>{{ wh.name }}</option>{% endfor %}</select></label>
+      <div class="av-grid" data-line-grid>
+        {% if lines %}
+          {% for line in lines %}
+          <input name="line_name" value="{{ line.name }}">
+          <input name="line_unit" value="{{ line.unit }}">
+          <input name="line_qty" value="{{ line.qty|plain }}">
+          <input name="line_price" value="{{ line.price|plain }}">
+          {% endfor %}
+        {% else %}
+          <input name="line_name" value="Qora metallolom">
+          <input name="line_unit" value="kg">
+          <input name="line_qty" value="150">
+          <input name="line_price" value="2000">
+          <input name="line_name" value="Ehtiyot qism">
+          <input name="line_unit" value="dona">
+          <input name="line_qty" value="2">
+          <input name="line_price" value="100000">
+        {% endif %}
+      </div>
+      {% if doc.status == 'draft' %}<button class="btn btn-outline btn-sm" type="button" data-add-line>+ Qator qo‘shish</button>{% endif %}
+      <p>Jami olingan qiymat: <span data-line-total>{{ line_total|somf }}</span> so‘m</p>
+      <p class="av-note">Qaytarilgan buyumlar TMZ kirimiga o‘tkaziladi.</p>
+      </div>
+    {% endif %}
+    <p>Shartnoma: {{ doc.contract_state }} · EHF: {{ doc.ehf_state }} · Ishonchnoma: {{ doc.poa_state }}</p>
+    <p><a href="{% url 'ehf_outgoing' %}">Chiquvchi EHF reestri</a> · <a href="{% url 'asset_archive_pdf' asset.pk kind %}">Dalolatnoma PDF</a></p>
+    {% if doc.status == 'draft' %}
+    <div class="av-actions">
+      <button class="btn btn-outline" type="submit" name="doc_action" value="contract">+ Shartnoma yaratish</button>
+      <button class="btn btn-outline" type="submit" name="doc_action" value="ehf">+ EHF yaratish</button>
+      <button class="btn btn-outline" type="submit" name="doc_action" value="poa">+ Ishonchnoma yaratish</button>
+      <a class="btn btn-outline" href="{% url 'asset_archive' %}">{{ a.cancel }}</a>
+      <button class="btn btn-outline" type="submit" name="action" value="save">Qoralamani saqlash</button>
+      <button class="btn btn-primary" type="submit" name="action" value="confirm">Tasdiqlash</button>
+    </div>
+    {% endif %}
+  </form>
+  {% if doc.status != 'draft' %}
+    <p class="av-note">Tasdiqlangandan so‘ng «Buxgalteriya provodkalari» tugmasi paydo bo‘ladi.</p>
+    <form method="post" action="{% url 'asset_archive_post' asset.pk kind %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{{ a.postings }}</button></form>
+  {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av4"></script>{% endblock %}

@@ -1,0 +1,39 @@
+{% extends 'base_app.html' %}
+{% load static asset_extras %}
+{% block title %}{{ a.tab_lease }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'assets/_chrome.html' %}
+<h2>{{ a.tab_lease }}</h2>
+<div class="av-toolbar">
+  <a class="btn btn-primary btn-sm" href="{% url 'asset_lease_new' %}">+ {{ a.new_lease }}</a>
+  <a class="btn btn-outline btn-sm" href="?export=1">{{ a.excel_export }}</a>
+  <form method="get" class="grow"><input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_lease }}"><button class="btn btn-outline btn-sm" type="submit" name="filters" value="1">{{ a.more_filters }}</button><button class="btn btn-primary btn-sm" type="submit">{{ a.search_btn }}</button></form>
+</div>
+{% include 'assets/_filters.html' with clear_url='/app/assets/leases/' filter_kind='lease' %}
+<div class="av-scroll panel-card">
+  <table class="av-table">
+    <thead><tr><th>T/R</th><th>Shartnoma</th><th>Sana</th><th>Tugash</th><th>Ijaraga beruvchi</th><th>STIR / JShShIR</th><th>MXIK</th><th>Mulk turi</th><th>Oylik ijara</th><th>JShDS / QQS</th><th>E-ijara</th><th>Holati</th><th></th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td>{{ row.number }}</td>
+        <td>{{ row.contract_date|date:'d.m.Y' }}</td>
+        <td>{% if row.indefinite %}Muddattsiz{% else %}{{ row.end_date|date:'d.m.Y' }}{% endif %}</td>
+        <td>{{ row.lessor_name }}</td>
+        <td>{{ row.tax_id }}</td>
+        <td>{{ row.mxik }}</td>
+        <td>{{ row.property_type }}</td>
+        <td>{{ row.monthly_amount|somf }}</td>
+        <td>{% if row.tax_kind == 'jshds' %}JShDS {{ row.tax_amount|somf }}{% elif row.tax_kind == 'vat' %}QQS {{ row.tax_amount|somf }}{% else %}—{% endif %}</td>
+        <td>{{ row.e_status|default:"—" }}</td>
+        <td><span class="av-badge {% if row.status == 'active' %}ok{% else %}mute{% endif %}">{% if row.status == 'active' %}Faol{% else %}Yakunlangan{% endif %}</span></td>
+        <td><a class="btn btn-ghost btn-sm" href="{% url 'asset_lease_edit' row.pk %}">{{ a.view }}</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="8">{{ a.total }}</td><td>{{ total_rent|somf }}</td><td>JShDS {{ total_jshds|somf }} · QQS {{ total_vat|somf }}</td><td colspan="3"></td></tr></tfoot>
+  </table>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}

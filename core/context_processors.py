@@ -78,12 +78,8 @@ def site_context(request):
             ],
         ),
         _item(
+            # Asosiy vositalar keeps its own eight-tab bar.
             'assets', t['mod_assets'], 'asset_registry', ['/app/assets/'], 'factory',
-            [
-                (t['asset_registry'], 'asset_registry'),
-                (t['asset_depr'], 'asset_depreciation'),
-                (t['asset_inv'], 'asset_inventory'),
-            ],
         ),
         _item(
             # TMZ keeps its own in-page tab bar (inventory/_chrome.html).

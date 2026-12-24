@@ -1,0 +1,65 @@
+{% extends 'base_app.html' %}
+{% load static asset_extras %}
+{% block title %}{% if count %}{{ count.number }}{% else %}{{ a.new_count }}{% endif %} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'assets/_chrome.html' %}
+<p><a class="btn btn-outline btn-sm" href="{% url 'asset_inventory' %}">Jurnalga qaytish</a></p>
+<h2>{% if count %}{{ count.number }}{% else %}{{ a.new_count }}{% endif %}</h2>
+<p><a href="{% url 'asset_inventory_template' %}">Excel shablonni yuklab olish</a></p>
+<form class="av-form" method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <section class="av-section">
+    <h2>Inventarizatsiya rekvizitlari</h2>
+    <div class="av-grid">
+      <label>Hujjat raqami<input value="{{ next_number }}" readonly></label>
+      <label>Sana va vaqt<input type="datetime-local" name="counted_at" value="{{ counted_value }}"></label>
+      <label>Buyruq / Asos<input name="order_ref" value="{{ count.order_ref|default:'' }}"></label>
+      <label>Komissiya raisi<select name="chair">{% for p in av_people %}<option {% if count.chair == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+      <label>Komissiya a’zolari<select name="members" multiple size="4">{% for p in av_people %}<option {% if count and p in count.members %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+      <label>Inventarizatsiya usuli<input name="method" value="{{ count.method|default:'Oddiy inventarizatsiya' }}"></label>
+      <label>Bo‘linmalar<select name="departments" multiple size="4">{% for d in av_departments %}<option {% if count and d in count.departments %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
+      <label>Moddiy javobgar shaxslar<select name="mol_names" multiple size="4">{% for p in av_people %}<option {% if count and p in count.mol_names %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+      <label><input type="checkbox" name="blind" value="1" {% if count.blind %}checked{% endif %}> Ko‘r-ko‘rona sanoq</label>
+      <label>Fayl biriktirish<input type="file" name="attachment"></label>
+      <label>Excel faylini import qilish<input type="file" name="import_file" accept=".xlsx"></label>
+    </div>
+    <p class="av-note">{% if count.blind %}Hisob ma’lumotlari yashirilgan.{% else %}Hisob ma’lumotlari komissiyaga ko‘rinadi.{% endif %}</p>
+  </section>
+  {% if not readonly %}
+  <div class="av-toolbar">
+    <button class="btn btn-outline btn-sm" type="submit" name="load_assets" value="1">Barcha asosiy vositalarni yuklash</button>
+    <input name="line_inv" placeholder="Inventar raqami">
+    <input name="line_name" placeholder="Nomi">
+    <button class="btn btn-outline btn-sm" type="submit" name="add_line" value="1">+ Qator qo‘shish</button>
+    <button class="btn btn-outline btn-sm" type="submit" name="delete_lines" value="1">Tanlanganlarni o‘chirish</button>
+  </div>
+  {% endif %}
+  <div class="av-scroll panel-card">
+    <table class="av-table">
+      <thead><tr><th></th><th>Inventar</th><th>Nomi</th><th>MXIK</th><th>Bo‘linma</th>{% if not hide_book %}<th>Hisob miqdor</th><th>Hisob summa</th>{% endif %}<th>Haqiqiy miqdor</th><th>Haqiqiy summa</th>{% if not hide_book %}<th>Farq</th>{% endif %}<th>Sabab</th><th>Javobgar</th><th>Holati</th></tr></thead>
+      <tbody>
+        {% for line in lines %}
+        <tr>
+          <td><input type="checkbox" name="line_id" value="{{ line.pk }}"></td>
+          <td>{{ line.inv_number }}</td><td>{{ line.name }}</td><td>{{ line.mxik }}</td><td>{{ line.department }}</td>
+          {% if not hide_book %}<td>{{ line.book_qty }}</td><td>{{ line.book_amount|somf }}</td>{% endif %}
+          <td><input name="line_{{ line.pk }}_actual_qty" value="{{ line.actual_qty }}" {% if readonly %}readonly{% endif %}></td>
+          <td><input name="line_{{ line.pk }}_actual_amount" value="{{ line.actual_amount }}" {% if readonly %}readonly{% endif %}></td>
+          {% if not hide_book %}<td>{{ line.difference|somf }}</td>{% endif %}
+          <td><input name="line_{{ line.pk }}_reason" value="{{ line.reason }}" {% if readonly %}readonly{% endif %}></td>
+          <td><input name="line_{{ line.pk }}_responsible" value="{{ line.responsible }}" {% if readonly %}readonly{% endif %}></td>
+          <td><select name="line_{{ line.pk }}_condition" {% if readonly %}disabled{% endif %}><option {% if line.condition == 'Yaxshi' %}selected{% endif %}>Yaxshi</option><option {% if line.condition == 'Topilmadi' %}selected{% endif %}>Topilmadi</option></select></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if not readonly %}
+  <div class="av-actions">
+    <button class="btn btn-outline" type="submit" name="action" value="save">{{ a.save }}</button>
+    <button class="btn btn-primary" type="submit" name="action" value="confirm">Inventarizatsiyani tasdiqlash</button>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}

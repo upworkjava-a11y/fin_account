@@ -1,0 +1,36 @@
+{% extends 'base_app.html' %}
+{% load asset_extras %}
+{% block title %}{{ asset.inv_number }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'assets/_chrome.html' %}
+<p><a class="btn btn-outline btn-sm" href="{% if asset.status == 'warehouse' %}{% url 'asset_intake' %}{% else %}{% url 'asset_registry' %}{% endif %}">{{ a.back }}</a></p>
+<h2>{{ asset.inv_number }} · {{ asset.name }}</h2>
+<form class="av-form av-section" method="post">
+  {% csrf_token %}
+  <div class="av-grid">
+    <label>Asosiy vosita nomi<input name="name" value="{{ asset.name }}"></label>
+    <label>MXIK kodi<input name="mxik" value="{{ asset.mxik }}"></label>
+    <label>Asosiy vosita izohi<input name="description" value="{{ asset.description }}"></label>
+    <label>Kuzov / Kadastr / Seriya raqami<input name="serial" value="{{ asset.serial }}"></label>
+    <label>Turi<input value="{{ asset.asset_type }}" disabled></label>
+    <label>Hisobvaraq<input value="{{ asset.gl_account }}" disabled></label>
+    <label>Kirim manbasi<input value="{{ asset.source }}" disabled></label>
+    <label>Hujjat raqami<input name="doc_number" value="{{ asset.doc_number }}"></label>
+    <label>Yetkazib beruvchi<input name="supplier" value="{{ asset.supplier }}"></label>
+    <label>Xarid qiymati (QQSsiz)<input name="purchase_net" value="{{ asset.purchase_net|plain }}"></label>
+    <label>Boshlang‘ich qiymat<input value="{{ asset.purchase_cost|somf }}" disabled></label>
+    <label>Modernizatsiya<input value="{{ asset.modernization_total|somf }}" disabled></label>
+    <label>Yig‘ilgan amortizatsiya<input value="{{ asset.accumulated|somf }}" disabled></label>
+    <label>Qoldiq qiymat<input value="{{ asset.residual|somf }}" disabled></label>
+    <label>Yillik norma<input value="{{ asset.annual_rate }}%" disabled></label>
+    <label>Foydali muddat (oy)<input value="{{ asset.life_months }}" disabled></label>
+    <label>Qolgan muddat (oy)<input value="{{ asset.remaining_months }}" disabled></label>
+    <label>Bo‘linma<input name="department" value="{{ asset.department }}"></label>
+    <label>Moddiy javobgar shaxs<input name="mol_name" value="{{ asset.mol_name }}"></label>
+    <label>Holati<input value="{{ status_label }}" disabled></label>
+  </div>
+  <h3>Qo‘shimcha xarajatlar</h3>
+  <ul>{% for extra in extras %}<li>{{ extra.cost_type }} — {{ extra.added_to_cost|somf }}</li>{% empty %}<li>Yo‘q</li>{% endfor %}</ul>
+  <div class="av-actions"><button class="btn btn-primary" type="submit">{{ a.save }}</button></div>
+</form>
+{% endblock %}

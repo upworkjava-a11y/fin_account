@@ -1,0 +1,47 @@
+{% if filters_open %}
+<form class="av-filters" method="get">
+  <input type="hidden" name="filters" value="1">
+  <input type="hidden" name="q" value="{{ q }}">
+  {% if av_months %}
+    <input type="hidden" name="year" value="{{ av_year }}">
+    <input type="hidden" name="month" value="{{ av_month }}">
+  {% endif %}
+  {% if filter_kind == 'lease' %}
+    <label>Mulk turi
+      <select name="property_type">
+        <option value="">{{ a.all }}</option>
+        <option {% if get.property_type == 'Transport vositasi' %}selected{% endif %}>Transport vositasi</option>
+        <option value="Bino" {% if get.property_type == 'Bino' %}selected{% endif %}>Bino</option>
+        <option {% if get.property_type == 'Uskuna' %}selected{% endif %}>Uskuna</option>
+      </select>
+    </label>
+    <label>{{ a.filter_status }}
+      <select name="status">
+        <option value="">{{ a.all }}</option>
+        <option value="active" {% if get.status == 'active' %}selected{% endif %}>Faol</option>
+        <option value="closed" {% if get.status == 'closed' %}selected{% endif %}>Yakunlangan</option>
+      </select>
+    </label>
+  {% elif filter_kind == 'inventory' %}
+    <label>{{ a.filter_status }}
+      <select name="status">
+        <option value="">{{ a.all }}</option>
+        <option value="open" {% if get.status == 'open' %}selected{% endif %}>Jarayonda</option>
+        <option value="confirmed" {% if get.status == 'confirmed' %}selected{% endif %}>Tasdiqlangan</option>
+        <option value="cancelled" {% if get.status == 'cancelled' %}selected{% endif %}>Bekor qilingan</option>
+      </select>
+    </label>
+  {% else %}
+    <label>{{ a.filter_type }}<select name="type"><option value="">{{ a.all }}</option>{% for tname in av_types %}<option value="{{ tname }}" {% if get.type == tname %}selected{% endif %}>{{ tname }}</option>{% endfor %}</select></label>
+    <label>{{ a.filter_account }}<select name="account"><option value="">{{ a.all }}</option>{% for acc in accounts %}<option value="{{ acc }}" {% if get.account == acc %}selected{% endif %}>{{ acc }}</option>{% endfor %}</select></label>
+    <label>{{ a.filter_dept }}<select name="department"><option value="">{{ a.all }}</option>{% for d in av_departments %}<option value="{{ d }}" {% if get.department == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
+    <label>{{ a.filter_mol }}<select name="mol"><option value="">{{ a.all }}</option>{% for p in av_people %}<option value="{{ p }}" {% if get.mol == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+    <label>{{ a.filter_status }}<select name="status"><option value="">{{ a.all }}</option><option value="active" {% if get.status == 'active' %}selected{% endif %}>{{ a.status_active }}</option><option value="conserved" {% if get.status == 'conserved' %}selected{% endif %}>{{ a.status_conserved }}</option><option value="finished" {% if get.status == 'finished' %}selected{% endif %}>{{ a.status_finished }}</option>{% if filter_kind == 'intake' %}<option value="warehouse" {% if get.status == 'warehouse' %}selected{% endif %}>{{ a.status_warehouse }}</option>{% endif %}</select></label>
+    {% if filter_kind == 'intake' %}
+      <label>{{ a.warehouse }}<select name="warehouse"><option value="">{{ a.all_warehouses }}</option>{% for wh in av_warehouses %}<option value="{{ wh.pk }}" {% if get.warehouse == wh.pk|stringformat:'s' %}selected{% endif %}>{{ wh.name }}</option>{% endfor %}</select></label>
+    {% endif %}
+  {% endif %}
+  <button class="btn btn-primary btn-sm" type="submit">{{ a.search_btn }}</button>
+  <a class="btn btn-outline btn-sm" href="{{ clear_url }}">{{ a.clear }}</a>
+</form>
+{% endif %}

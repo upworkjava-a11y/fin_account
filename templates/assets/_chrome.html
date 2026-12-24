@@ -1,0 +1,27 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/assets.css' %}?v=av2">
+<div class="av-head">
+  <div>
+    <h1 class="page-title">{{ a.title }}</h1>
+  </div>
+</div>
+<nav class="av-tabs" aria-label="{{ a.title }}">
+  {% for tab in av_tabs %}
+    <a class="av-tab {% if tab.active %}active{% endif %}" href="{{ tab.url }}">{{ tab.label }}</a>
+  {% endfor %}
+</nav>
+{% if av_months %}
+  <form class="av-toolbar" method="get">
+    <label>{{ a.year }}
+      <select name="year" onchange="this.form.submit()">
+        {% for y in av_years %}<option value="{{ y }}" {% if y == av_year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+      </select>
+    </label>
+    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+  </form>
+  <nav class="av-months">
+    {% for m in av_months %}
+      <a class="av-month {{ m.tone }} {% if m.active %}active{% endif %}" href="?year={{ av_year }}&month={{ m.n }}">{{ m.name }}</a>
+    {% endfor %}
+  </nav>
+{% endif %}

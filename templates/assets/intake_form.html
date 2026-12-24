@@ -1,0 +1,95 @@
+{% extends 'base_app.html' %}
+{% load static %}
+{% block title %}{{ a.new_intake }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'assets/_chrome.html' %}
+<p class="av-note">Asosiy vositalar &gt; {{ a.tab_intake }} &gt; {{ a.new_intake }}</p>
+<p><a class="btn btn-outline btn-sm" href="{% url 'asset_intake' %}">{{ a.back }}</a></p>
+<h2>{{ a.new_intake }}</h2>
+<form class="av-form" method="post" enctype="multipart/form-data" id="intakeForm" data-extra="0">
+  {% csrf_token %}
+  <section class="av-section">
+    <h2>1. Umumiy va MXIK ma’lumotlari</h2>
+    <div class="av-grid">
+      <label>Asosiy vosita turi<select name="asset_type">{% for tname in av_types %}<option {% if tname == 'Transport vositalari' %}selected{% endif %}>{{ tname }}</option>{% endfor %}</select></label>
+      <label>Asosiy vosita nomi<input name="name" value="Yangi avtomobil" required></label>
+      <label>Inventar raqami<input name="inv_number" value="{{ next_inv }}" required></label>
+      <label>MXIK kodi
+        <span class="av-inline">
+          <input name="mxik" id="mxikField" value="000000000000001">
+          <button class="btn btn-outline btn-sm" type="button" data-mxik-search>Qidirish</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-mxik-clear>Tozalash</button>
+        </span>
+      </label>
+      <label>Asosiy vosita izohi<input name="description" value="Cobalt, qora, 2026"></label>
+      <label>Kuzov / Kadastr / Seriya raqami<input name="serial" value=""></label>
+    </div>
+  </section>
+  <section class="av-section">
+    <h2>2. Kirim hujjati va qiymat ko‘rsatkichlari</h2>
+    <div class="av-grid">
+      <label>Kirim manbasi<select name="source">{% for s in av_sources %}<option>{{ s }}</option>{% endfor %}</select></label>
+      <label>Hujjat raqami<input name="doc_number" value=""></label>
+      <label>Hujjat sanasi<input type="date" name="doc_date" value="{{ today|date:'Y-m-d' }}"></label>
+      <label>Yetkazib beruvchi<input name="supplier" value=""></label>
+      <label>Fayl biriktirish<input type="file" name="attachment"></label>
+      <label>Xarid qiymati (QQSsiz)<input name="purchase_net" value="0"></label>
+      <label>QQS stavkasi<select name="vat_rate"><option value="12">12%</option><option value="0">0%</option></select></label>
+      <label>QQS summasi<div data-vat>0 so‘m</div></label>
+      <label>Jami hujjat summasi<div data-gross>0 so‘m</div></label>
+    </div>
+    <p>QQSni hisobga olish tartibi</p>
+    <label><input type="radio" name="vat_mode" value="credit" checked> QQSni zachetga olish</label>
+    <label><input type="radio" name="vat_mode" value="cost"> Asosiy vosita qiymatiga qo‘shish</label>
+    <label><input type="radio" name="vat_mode" value="proportional"> Mutanosib (proporsional)</label>
+    <label><input type="radio" name="vat_mode" value="expense"> Davr xarajatlariga olish</label>
+    <label data-prop hidden>Zachetga olinadigan ulush %<input name="credit_percent" value="100"></label>
+    <button class="btn btn-outline btn-sm" type="button" data-open="extraModal">+ Qo‘shimcha xarajat qo‘shish</button>
+    <ul data-extra-list></ul>
+    <div data-extra-fields></div>
+    <p>Qo‘shimcha xarajatlar: <b data-extra-total>0 so‘m</b></p>
+    <p>Hisoblangan boshlang‘ich qiymat: <b data-initial>0 so‘m</b></p>
+  </section>
+  <section class="av-section">
+    <h2>3. Joylashuv va javobgarlik</h2>
+    <label><input type="radio" name="place_mode" value="warehouse" checked> Omborga kirim qilish</label>
+    <label><input type="radio" name="place_mode" value="operate"> Darhol ekspluatatsiyaga kiritish</label>
+    <p class="av-note" data-wh>Amortizatsiya sozlamalari ekspluatatsiyaga kiritilganda ochiladi.</p>
+    <div class="av-grid">
+      <label data-wh>Ombor<select name="warehouse">{% for wh in av_warehouses %}<option value="{{ wh.pk }}">{{ wh.name }}</option>{% endfor %}</select></label>
+      <label data-op hidden>Bo‘linma<select name="department">{% for d in av_departments %}<option>{{ d }}</option>{% endfor %}</select></label>
+      <label>Moddiy javobgar shaxs<select name="mol_name">{% for p in av_people %}<option>{{ p }}</option>{% endfor %}</select></label>
+      <label data-op hidden>Ekspluatatsiya sanasi<input type="date" name="commissioned_on" value="{{ today|date:'Y-m-d' }}"></label>
+      <label data-op hidden>Amortizatsiya hisoblash usuli<select name="method"><option>To‘g‘ri chiziqli</option></select></label>
+      <label data-op hidden>Yillik norma %<input name="annual_rate" value="20"></label>
+      <label data-op hidden>Xarajat schyoti<select name="expense_account"><option>2010</option><option>9410</option><option selected>9420</option></select></label>
+    </div>
+  </section>
+  <div class="av-actions">
+    <a class="btn btn-outline" href="{% url 'asset_intake' %}">{{ a.cancel }}</a>
+    <button class="btn btn-primary" type="submit" name="action" value="warehouse" data-save-wh>Saqlash (Omborga kirim)</button>
+    <button class="btn btn-primary" type="submit" name="action" value="commission" data-save-op disabled>Saqlash va ekspluatatsiyaga kiritish</button>
+  </div>
+</form>
+<div class="av-modal" id="extraModal">
+  <div class="av-dialog av-form">
+    <h3>Qo‘shimcha xarajat qo‘shish</h3>
+    <label>Xarajat turi *<select data-extra-type><option value="">Tanlang</option>{% for x in av_extra_types %}<option>{{ x }}</option>{% endfor %}</select></label>
+    <p class="av-note">Yetkazib berish, montaj, davlat raqami yoki texnik pasport</p>
+    <div class="av-grid">
+      <label>Hujjat raqami<input data-extra-doc></label>
+      <label>Hujjat sanasi<input type="date" data-extra-date></label>
+      <label>Xarajat summasi (QQSsiz) *<input data-extra-amount value=""></label>
+      <label>QQS stavkasi<input data-extra-vat value="0"></label>
+      <label>QQS summasi<div data-extra-vat-sum>0 so‘m</div></label>
+      <label><input type="checkbox" data-extra-credit checked> QQSni zachetga olish</label>
+    </div>
+    <p>Boshlang‘ich qiymatga qo‘shiladigan summa: <b data-extra-add>0 so‘m</b></p>
+    <div class="av-actions">
+      <button class="btn btn-outline" type="button" data-close>{{ a.cancel }}</button>
+      <button class="btn btn-primary" type="button" data-extra-add-btn>Qo‘shish</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}

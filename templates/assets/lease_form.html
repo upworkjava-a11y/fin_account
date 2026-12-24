@@ -1,0 +1,101 @@
+{% extends 'base_app.html' %}
+{% load static asset_extras %}
+{% block title %}{% if lease %}{{ lease.number }}{% else %}{{ a.new_lease }}{% endif %} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'assets/_chrome.html' %}
+<p><a class="btn btn-outline btn-sm" href="{% url 'asset_leases' %}">{{ a.back }}</a></p>
+<h2>{% if lease %}{{ lease.number }}{% else %}{{ a.new_lease }}{% endif %}</h2>
+<form class="av-form" method="post" enctype="multipart/form-data" data-lease-form>
+  {% csrf_token %}
+  <section class="av-section">
+    <h2>1. Shartnoma rekvizitlari va ijara turi</h2>
+    <div class="av-grid">
+      <label>Shartnoma raqami<input name="number" value="{{ next_number }}" {% if readonly %}readonly{% endif %}></label>
+      <label>Shartnoma sanasi<input type="date" name="contract_date" value="{% if lease %}{{ lease.contract_date|date:'Y-m-d' }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}"></label>
+      <label>Ijara boshlanish sanasi<input type="date" name="start_date" value="{% if lease %}{{ lease.start_date|date:'Y-m-d' }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}"></label>
+      <label>Tugash sanasi<input type="date" name="end_date" value="{% if lease and lease.end_date %}{{ lease.end_date|date:'Y-m-d' }}{% endif %}"></label>
+      <label><input type="checkbox" name="indefinite" value="1" {% if lease.indefinite %}checked{% endif %}> Muddattsiz</label>
+      <label>Ijara turi<input name="lease_type" value="{% if lease %}{{ lease.lease_type }}{% else %}Operativ ijara (001){% endif %}"></label>
+      <label>Fayl biriktirish<input type="file" name="attachment"></label>
+      <label>E-ijara holati<input name="e_status" value="{{ lease.e_status|default:'' }}"></label>
+      <label>E-ijara ID<input name="e_id" value="{{ lease.e_id|default:'' }}"></label>
+    </div>
+  </section>
+  <section class="av-section">
+    <h2>2. Ijaraga beruvchi</h2>
+    <label><input type="radio" name="lessor_type" value="company" {% if not lease or lease.lessor_type == 'company' %}checked{% endif %}> Yuridik shaxs</label>
+    <label><input type="radio" name="lessor_type" value="yatt" {% if lease.lessor_type == 'yatt' %}checked{% endif %}> YaTT</label>
+    <label><input type="radio" name="lessor_type" value="person" {% if lease.lessor_type == 'person' %}checked{% endif %}> Jismoniy shaxs</label>
+    <div class="av-grid">
+      <label>STIR / JShShIR<input name="tax_id" value="{{ lease.tax_id|default:'' }}"></label>
+      <label>Korxona nomi / F.I.Sh.<input name="lessor_name" value="{{ lease.lessor_name|default:'' }}" required></label>
+      <label data-lessor="company">Hisob raqami<input name="account" value="{{ lease.account|default:'' }}"></label>
+      <label data-lessor="company">MFO<input name="mfo" value="{{ lease.mfo|default:'' }}"></label>
+      <label data-lessor="yatt">Guvohnoma №<input name="certificate" value="{{ lease.certificate|default:'' }}"></label>
+      <label data-lessor="person">Karta raqami / Hisob raqami<input name="account" value="{{ lease.account|default:'' }}"></label>
+      <label data-lessor="company">QQS to‘lovchimi?
+        <select name="vat_payer" data-vat-company><option value="1" {% if lease.vat_payer %}selected{% endif %}>Ha</option><option value="0" {% if lease and not lease.vat_payer %}selected{% endif %}>Yo‘q</option></select>
+      </label>
+      <label data-lessor="yatt">QQS maqomi
+        <select name="vat_payer" data-vat-yatt><option value="0" {% if lease and not lease.vat_payer %}selected{% endif %}>QQS to‘lovchisi emas</option><option value="1" {% if lease.vat_payer %}selected{% endif %}>QQS to‘lovchisi</option></select>
+      </label>
+    </div>
+  </section>
+  <section class="av-section">
+    <h2>3. Mulk tavsifi</h2>
+    <div class="av-grid">
+      <label>Mulk turi<select name="property_type">
+        <option {% if ptype == 'Transport vositasi' %}selected{% endif %}>Transport vositasi</option>
+        <option {% if ptype == 'Bino / Ko‘chmas mulk' %}selected{% endif %}>Bino / Ko‘chmas mulk</option>
+        <option {% if ptype == 'Mebel / Texnika' %}selected{% endif %}>Mebel / Texnika</option>
+        <option {% if ptype == 'Uskuna' %}selected{% endif %}>Uskuna</option>
+      </select></label>
+      <label>MXIK kodi<input name="mxik" value="{{ lease.mxik|default:'' }}"></label>
+      <label>Mulk nomi<input name="property_name" value="{{ lease.property_name|default:'' }}"></label>
+      <label data-prop="Transport vositasi">Ijara shakli<select name="crew"><option {% if pdata.crew == 'Ekipajsiz' %}selected{% endif %}>Ekipajsiz</option><option {% if pdata.crew == 'Ekipaj bilan' %}selected{% endif %}>Ekipaj bilan</option></select></label>
+      <label data-prop="Transport vositasi">Rusumi / modeli<input name="model" value="{{ pdata.model|default:'' }}"></label>
+      <label data-prop="Transport vositasi">Ishlab chiqarilgan yili<input name="year" value="{{ pdata.year|default:'' }}"></label>
+      <label data-prop="Transport vositasi">Davlat raqami<input name="plate" value="{{ pdata.plate|default:'' }}"></label>
+      <label data-prop="Transport vositasi">Rangi<input name="color" value="{{ pdata.color|default:'' }}"></label>
+      <label data-prop="Transport vositasi">Kuzov raqami<input name="body" value="{{ pdata.body|default:'' }}"></label>
+      <label data-prop="Transport vositasi">Dvigatel raqami<input name="engine" value="{{ pdata.engine|default:'' }}"></label>
+      <label data-prop="Transport vositasi">Yoqilg‘i turi<input name="fuel" value="{{ pdata.fuel|default:'Benzin' }}"></label>
+      <label data-prop="Bino / Ko‘chmas mulk">Kadastr raqami<input name="cadastre" value="{{ pdata.cadastre|default:'' }}"></label>
+      <label data-prop="Bino / Ko‘chmas mulk">Hudud<input name="region" value="{{ pdata.region|default:'' }}"></label>
+      <label data-prop="Bino / Ko‘chmas mulk">Manzil<input name="address" value="{{ pdata.address|default:'' }}"></label>
+      <label data-prop="Bino / Ko‘chmas mulk">Ijara maydoni (m²)<input name="area1" value="{{ pdata.area1|default:'100' }}"></label>
+      <label data-prop="Bino / Ko‘chmas mulk">Ijara maydoni (m²)<input name="area2" value="{{ pdata.area2|default:'100' }}"></label>
+      <label data-prop="Bino / Ko‘chmas mulk">Turar / Noturar<select name="usage"><option {% if pdata.usage != 'Turar' %}selected{% endif %}>Noturar</option><option {% if pdata.usage == 'Turar' %}selected{% endif %}>Turar</option></select></label>
+      <label data-prop="Mebel / Texnika">Zavod (seriya) raqami<input name="serial" value="{{ pdata.serial|default:'' }}"></label>
+      <label data-prop="Mebel / Texnika">Miqdori (dona)<input name="qty" value="{{ pdata.qty|default:'1' }}"></label>
+      <label data-prop="Uskuna">Zavod (seriya) raqami<input name="serial" value="{{ pdata.serial|default:'' }}"></label>
+      <label data-prop="Uskuna">Miqdori (dona)<input name="qty" value="{{ pdata.qty|default:'1' }}"></label>
+      <label>Shartnomaviy qiymat<input name="contract_value" value="{{ pdata.contract_value|default:'' }}"></label>
+      <label>Biriktirilgan bo‘linma<select name="department">{% for d in av_departments %}<option {% if lease.department == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
+      <label>Moddiy javobgar shaxs<select name="mol_name">{% for p in av_people %}<option {% if lease.mol_name == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+    </div>
+  </section>
+  <section class="av-section">
+    <h2>4. To‘lov va soliq hisob-kitobi</h2>
+    <label><input type="checkbox" name="free_use" value="1" {% if lease.free_use %}checked{% endif %}> Tekin foydalanish</label>
+      <label>Oylik ijara summasi<input name="monthly_amount" value="{% if lease %}{{ lease.monthly_amount|plain }}{% else %}0{% endif %}"></label>
+    <label>To‘lov davriyligi<input name="period" value="Oylik"></label>
+    <div data-tax="vat">
+      <label><input type="radio" name="vat_included" value="0"> QQSsiz</label>
+      <label><input type="radio" name="vat_included" value="1" checked> QQS bilan (12%)</label>
+    </div>
+    <div data-tax="jshds">
+      <label><input type="radio" name="calc_mode" value="brutto" checked> Brutto</label>
+      <label><input type="radio" name="calc_mode" value="netto"> Netto</label>
+      <p class="av-note">Minimal ijara stavkasi hudud va mulk turiga qarab tekshiriladi.</p>
+    </div>
+    <div data-tax="none"><label>Hisoblash usuli<input value="QQSsiz" disabled></label></div>
+    <p>Asosiy summa / soliq / jami: <b data-lease-total></b></p>
+  </section>
+  <div class="av-actions">
+    <a class="btn btn-outline" href="{% url 'asset_leases' %}">{{ a.cancel }}</a>
+    {% if not readonly %}<button class="btn btn-primary" type="submit">{{ a.confirm }}</button>{% endif %}
+  </div>
+</form>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}
