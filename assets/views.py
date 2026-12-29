@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import calendar
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -227,6 +228,9 @@ def asset_registry(request):
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(inv_number__icontains=q) | Q(mxik__icontains=q))
     qs = _filter_assets(qs, request)
+    year, month, _today = _period(request)
+    month_end = date(year, month, calendar.monthrange(year, month)[1])
+    qs = qs.filter(Q(commissioned_on__isnull=True) | Q(commissioned_on__lte=month_end))
     rows = []
     initial = residual = Decimal('0')
     for asset in qs.prefetch_related('modernizations'):
@@ -786,7 +790,7 @@ def asset_inventory(request):
         qs = qs.filter(Q(number__icontains=q) | Q(lines__name__icontains=q) | Q(lines__mxik__icontains=q) | Q(lines__inv_number__icontains=q)).distinct()
     if request.GET.get('status'):
         qs = qs.filter(status=request.GET['status'])
-    rows = list(qs)
+    rows = list(qs.order_by('counted_at', 'id'))
     if request.GET.get('export') == '1':
         return _xlsx('inventar.xlsx', workbook_bytes('Inventar', [
             'Sana', 'Raqam', 'Bolim', 'Farq', 'Holati',
@@ -822,14 +826,21 @@ def asset_inventory_confirm(request, pk):
 
 def _recount(count):
     book = actual = Decimal('0')
+    reasons = []
     for line in count.lines.all():
         line.difference = money(line.actual_amount) - money(line.book_amount)
         line.save(update_fields=['difference'])
         book += line.book_amount
         actual += line.actual_amount
+        if line.difference and line.reason and line.reason not in reasons:
+            reasons.append(line.reason)
     count.book_total = book
     count.actual_total = actual
     count.difference = actual - book
+    if reasons:
+        count.reason = ', '.join(reasons)[:255]
+    if count.difference < 0 and not count.guilty:
+        count.guilty = 'Aniqlanmagan'
     count.save()
 
 
@@ -875,10 +886,12 @@ def asset_inventory_form(request, pk=None):
                     'responsible': asset.mol_name,
                 })
         if request.POST.get('add_line') == '1':
-            AssetCountLine.objects.create(count=count, inv_number=request.POST.get('line_inv') or 'AV-NEW', name=request.POST.get('line_name') or 'Yangi', book_amount=0)
+            AssetCountLine.objects.create(count=count, inv_number=request.POST.get('line_inv') or 'AV-NEW', name=request.POST.get('line_name') or 'Yangi', book_qty=0, book_amount=0, actual_qty=1)
         ids = request.POST.getlist('line_id')
-        for line in count.lines.filter(pk__in=ids) if request.POST.get('delete_lines') == '1' else []:
-            line.delete()
+        if request.POST.get('delete_line'):
+            ids = [request.POST['delete_line']]
+        if request.POST.get('delete_lines') == '1' or request.POST.get('delete_line'):
+            count.lines.filter(pk__in=ids).delete()
         for line in count.lines.all():
             prefix = f'line_{line.pk}_'
             if prefix + 'actual_qty' in request.POST:

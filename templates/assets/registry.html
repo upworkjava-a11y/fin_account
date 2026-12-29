@@ -3,20 +3,20 @@
 {% block title %}{{ a.tab_registry }} — {{ t.brand }}{% endblock %}
 {% block content %}
 {% include 'assets/_chrome.html' %}
-<h2 class="page-title">{{ a.tab_registry }}</h2>
+<h2 class="av-title">{{ a.tab_registry }}</h2>
 <div class="av-toolbar">
-  <a class="btn btn-outline btn-sm" href="?export=1&year={{ av_year }}&month={{ av_month }}&q={{ q }}">{{ a.excel_export }}</a>
+  <a class="btn btn-outline btn-sm av-blue" href="?export=1&year={{ av_year }}&month={{ av_month }}&q={{ q }}">{% icon 'download' %}{{ a.excel_export }}</a>
   <form method="post" action="{% url 'asset_registry_upload' %}" enctype="multipart/form-data">
     {% csrf_token %}
-    <label class="btn btn-outline btn-sm">{{ a.excel_upload }}<input type="file" name="file" accept=".xlsx" hidden onchange="this.form.submit()"></label>
+    <label class="btn btn-outline btn-sm av-blue">{% icon 'upload' %}{{ a.excel_upload }}<input type="file" name="file" accept=".xlsx" hidden onchange="this.form.submit()"></label>
   </form>
-  <a class="btn btn-ghost btn-sm" href="{% url 'asset_registry_template' %}">{{ a.excel_template }}</a>
+  <a class="btn btn-outline btn-sm av-blue" href="{% url 'asset_registry_template' %}">{% icon 'file-spreadsheet' %}{{ a.excel_template }}</a>
 </div>
 <form class="av-toolbar" method="get">
   <input type="hidden" name="year" value="{{ av_year }}"><input type="hidden" name="month" value="{{ av_month }}">
-  <input class="grow" type="search" name="q" value="{{ q }}" placeholder="{{ a.search_registry }}">
-  <button class="btn btn-outline btn-sm" type="submit" name="filters" value="1">{{ a.more_filters }}</button>
-  <button class="btn btn-primary btn-sm" type="submit">{{ a.search_btn }}</button>
+  <span class="av-search">{% icon 'search' %}<input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_registry }}"></span>
+  <button class="btn btn-outline btn-sm av-blue" type="submit" name="filters" value="1">{% icon 'filter' %}{{ a.more_filters }}{% icon 'chevron-down' %}</button>
+  <button class="btn btn-primary btn-sm" type="submit">{% icon 'search' %}{{ a.search_btn }}</button>
 </form>
 {% include 'assets/_filters.html' with clear_url='/app/assets/' %}
 <div class="av-scroll panel-card">
@@ -29,28 +29,27 @@
     <tbody>
       {% for row in rows %}
       <tr>
-        <td>{{ forloop.counter }}</td>
-        <td>{{ row.obj.inv_number }}</td>
-        <td>{{ row.obj.mxik|default:"—" }}</td>
-        <td>{{ row.obj.name }}</td>
-        <td>{{ row.type }}<br><small>{{ row.obj.gl_account }}</small></td>
-        <td>{{ row.initial|somf }}</td>
-        <td>{{ row.obj.annual_rate|floatformat:0 }}%</td>
-        <td>{{ row.pct }}%</td>
-        <td>{{ row.obj.method }}</td>
-        <td>{{ row.residual|somf }}</td>
-        <td>{{ row.obj.department }}</td>
-        <td>{{ row.obj.mol_name }}</td>
-        <td><span class="av-badge {% if row.obj.status == 'active' %}ok{% elif row.obj.status == 'finished' %}mute{% else %}warn{% endif %}">{{ row.status }}</span>
-          <a class="btn btn-ghost btn-sm" href="{% url 'asset_card' row.obj.pk %}" title="{{ a.view }}">{{ a.view }}</a></td>
+        <td class="c">{{ forloop.counter }}</td>
+        <td><a class="av-link" href="{% url 'asset_card' row.obj.pk %}">{{ row.obj.inv_number }}</a></td>
+        <td class="c">{{ row.obj.mxik|default:"—" }}</td>
+        <td class="wrap"><a class="av-link" href="{% url 'asset_card' row.obj.pk %}">{{ row.obj.name }}</a></td>
+        <td class="c">{{ row.type }}<span class="av-acc">{{ row.obj.gl_account }}</span></td>
+        <td class="num">{{ row.initial|somf }}</td>
+        <td class="c">{{ row.obj.annual_rate|floatformat:0 }}%</td>
+        <td class="c">{{ row.pct }}%</td>
+        <td class="c">{{ row.obj.method }}</td>
+        <td class="num">{{ row.residual|somf }}</td>
+        <td class="c">{{ row.obj.department }}</td>
+        <td class="c">{{ row.obj.mol_name }}</td>
+        <td><span class="av-row-actions"><span class="av-badge {% if row.obj.status == 'active' %}ok{% elif row.obj.status == 'finished' %}mute{% else %}warn{% endif %}">{{ row.status }}</span>
+          <a class="av-eye" href="{% url 'asset_card' row.obj.pk %}" title="{{ a.view }}" aria-label="{{ a.view }}">{% icon 'eye' %}</a></span></td>
       </tr>
       {% empty %}
-      <tr><td colspan="13">Ma’lumot yo‘q</td></tr>
+      <tr><td colspan="13" class="c">Ma’lumot yo‘q</td></tr>
       {% endfor %}
     </tbody>
-    <tfoot><tr><td colspan="5">{{ a.total }}</td><td>{{ total_initial|somf }}</td><td colspan="3"></td><td>{{ total_residual|somf }}</td><td colspan="3"></td></tr></tfoot>
+    <tfoot><tr><td colspan="5">{{ a.total }}: {{ rows|length }} {{ a.count_assets }}</td><td class="num">{{ total_initial|somf }}</td><td colspan="3"></td><td class="num">{{ total_residual|somf }}</td><td colspan="3"></td></tr></tfoot>
   </table>
 </div>
-<p class="av-note">{{ a.total }}: {{ rows|length }} {{ a.count_assets }}</p>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av8"></script>{% endblock %}

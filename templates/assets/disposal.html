@@ -3,27 +3,38 @@
 {% block title %}{{ a.tab_disposal }} — {{ t.brand }}{% endblock %}
 {% block content %}
 {% include 'assets/_chrome.html' %}
-<h2>{{ a.tab_disposal }}</h2>
+<h2 class="av-title">{{ a.tab_disposal }}</h2>
 <div class="av-toolbar">
-  <a class="btn btn-outline btn-sm" href="?export=1">{{ a.excel_export }}</a>
-  <form method="get" class="grow"><input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_disposal }}"><button class="btn btn-outline btn-sm" type="submit" name="filters" value="1">{{ a.more_filters }}</button><button class="btn btn-primary btn-sm" type="submit">{{ a.search_btn }}</button></form>
+  <a class="btn btn-outline btn-sm av-blue" href="?export=1">{% icon 'download' %}{{ a.excel_export }}</a>
+  <form method="get" class="grow">
+    <span class="av-search">{% icon 'search' %}<input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_disposal }}"></span>
+    <button class="btn btn-outline btn-sm av-blue" type="submit" name="filters" value="1">{% icon 'filter' %}{{ a.more_filters }}{% icon 'chevron-down' %}</button>
+    <button class="btn btn-primary btn-sm" type="submit">{% icon 'search' %}{{ a.search_btn }}</button>
+  </form>
 </div>
 {% include 'assets/_filters.html' with clear_url='/app/assets/disposal/' %}
-<div class="av-bars">
-  <div>{{ a.status_active }}: {{ active_n }}<div class="av-bar"><span style="width:{% widthratio active_n rows|length 100 %}%"></span></div></div>
-  <div>{{ a.status_finished }}: {{ finished_n }}<div class="av-bar mute"><span style="width:{% widthratio finished_n rows|length 100 %}%"></span></div></div>
+<div class="av-status">
+  <h3>{{ a.status_bars }}</h3>
+  <div class="av-bars">
+    <div class="av-barrow">{{ a.status_active }}: {{ active_n }}<div class="av-bar"><span style="width:{% widthratio active_n rows|length 100 %}%"></span></div></div>
+    <div class="av-barrow">{{ a.status_finished }}: {{ finished_n }}<div class="av-bar mute"><span style="width:{% widthratio finished_n rows|length 100 %}%"></span></div></div>
+  </div>
 </div>
 <div class="av-scroll panel-card">
   <table class="av-table">
-    <thead><tr><th>T/R</th><th>Inventar</th><th>Nomi</th><th>Boshlang‘ich</th><th>Yig‘ilgan</th><th>Qoldiq</th><th>Qolgan muddat</th><th>Holati</th><th>Amallar</th></tr></thead>
+    <thead><tr><th>T/R</th><th>Inventar raqami</th><th>Asosiy vosita nomi</th><th>Boshlang‘ich qiymati</th><th>Yig‘ilgan amortizatsiya</th><th>Qoldiq qiymati</th><th>Qolgan muddat (oy)</th><th>Holati</th><th>Amallar</th></tr></thead>
     <tbody>
       {% for row in rows %}
       <tr>
-        <td>{{ forloop.counter }}</td><td>{{ row.inv_number }}</td><td>{{ row.name }}</td>
-        <td>{{ row.gross_value|somf }}</td><td>{{ row.accumulated|somf }}</td><td>{{ row.residual|somf }}</td><td>{{ row.remaining_months }}</td>
-        <td><span class="av-badge {% if row.status == 'finished' %}mute{% else %}ok{% endif %}">{% if row.status == 'finished' %}{{ a.status_finished }}{% else %}{{ a.status_active }}{% endif %}</span></td>
-        <td><button class="btn btn-ghost btn-sm" type="button" data-open="dispModal" data-action="{% url 'asset_dispose' row.pk %}" data-title="{{ row.inv_number }} · {{ row.name }}" data-initial="{{ row.gross_value|plain }}" data-accum="{{ row.accumulated|plain }}" data-residual="{{ row.residual|plain }}">Chiqim</button></td>
+        <td class="c">{{ forloop.counter }}</td>
+        <td><a class="av-link" href="{% url 'asset_card' row.pk %}">{{ row.inv_number }}</a></td>
+        <td class="wrap">{{ row.name }}</td>
+        <td class="num">{{ row.gross_value|somf }}</td><td class="num">{{ row.accumulated|somf }}</td><td class="num">{{ row.residual|somf }}</td><td class="c">{{ row.remaining_months }}</td>
+        <td class="c"><span class="av-badge {% if row.status == 'finished' %}mute{% elif row.status == 'conserved' %}warn{% else %}ok{% endif %}">{% if row.status == 'finished' %}{{ a.status_finished }}{% elif row.status == 'conserved' %}{{ a.status_conserved }}{% else %}{{ a.status_active }}{% endif %}</span></td>
+        <td class="c"><button class="av-ib" type="button" data-open="dispModal" data-action="{% url 'asset_dispose' row.pk %}" data-title="{{ row.inv_number }} · {{ row.name }}" data-status="{% if row.status == 'finished' %}{{ a.status_finished }}{% elif row.status == 'conserved' %}{{ a.status_conserved }}{% else %}{{ a.status_active }}{% endif %}" data-initial="{{ row.gross_value|plain }}" data-accum="{{ row.accumulated|plain }}" data-residual="{{ row.residual|plain }}" title="Chiqim qilish" aria-label="Chiqim qilish">{% icon 'log-out' %}</button></td>
       </tr>
+      {% empty %}
+      <tr><td colspan="9" class="c">Ma’lumot yo‘q</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -31,26 +42,29 @@
 <div class="av-modal" id="dispModal">
   <div class="av-dialog av-form">
     <h3>Chiqim qilish</h3>
-    <p data-title></p>
-    <p>Boshlang‘ich qiymati: <span data-fill="initial"></span> so‘m</p>
-    <p>Yig‘ilgan amortizatsiya: <span data-fill="accum"></span> so‘m</p>
-    <p>Qoldiq qiymati: <span data-fill="residual"></span> so‘m</p>
+    <button class="av-x" type="button" data-close aria-label="{{ a.close }}">{% icon 'x' %}</button>
+    <p class="av-sub"><span data-title></span><span class="av-badge mute" data-fill-text="status"></span></p>
+    <div class="av-stats">
+      <div>Boshlang‘ich qiymati:<b><span data-fill="initial"></span> so‘m</b></div>
+      <div>Yig‘ilgan amortizatsiya:<b><span data-fill="accum"></span> so‘m</b></div>
+      <div>Qoldiq qiymati:<b><span data-fill="residual"></span> so‘m</b></div>
+    </div>
     <form method="post" data-action-template>
       {% csrf_token %}
       <div class="av-grid">
         <label>Chiqim sanasi<input type="date" name="event_date" value="{{ today|date:'Y-m-d' }}"></label>
         <label>Chiqim qilish turi<select name="disposal_type">{% for tname in av_disposal_types %}<option>{{ tname }}</option>{% endfor %}</select></label>
-        <label>Chiqim sababi<input name="reason"></label>
+        <label class="span-all">Chiqim sababi<input name="reason" value="Foydalanishdan chiqarilib, omborga topshirilmoqda"></label>
         <label>Dalolatnoma raqami<input name="act_number" value="CH-001"></label>
         <label>Dalolatnoma sanasi<input type="date" name="act_date" value="{{ today|date:'Y-m-d' }}"></label>
-        <label>Komissiya tomonidan baholangan chiqim qiymati<input name="assessed_value" value="0"></label>
+        <label>Komissiya tomonidan baholangan chiqim qiymati<input name="assessed_value" value="0" inputmode="decimal"></label>
         <label>Qabul qiluvchi bo‘lim<select name="to_department">{% for wh in av_warehouses %}<option>{{ wh.name }}</option>{% endfor %}{% for d in av_departments %}<option>{{ d }}</option>{% endfor %}</select></label>
         <label>Topshiruvchi<select name="from_person">{% for p in av_people %}<option>{{ p }}</option>{% endfor %}</select></label>
         <label>Qabul qiluvchi<select name="to_person">{% for p in av_people %}<option>{{ p }}</option>{% endfor %}</select></label>
       </div>
-      <div class="av-actions"><button type="button" class="btn btn-outline" data-close>{{ a.cancel }}</button><button class="btn btn-primary" type="submit">{{ a.confirm }}</button></div>
+      <div class="av-actions"><button type="button" class="btn btn-outline av-blue" data-close>{{ a.cancel }}</button><button class="btn btn-primary" type="submit">{% icon 'check' %}{{ a.confirm }}</button></div>
     </form>
   </div>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av8"></script>{% endblock %}

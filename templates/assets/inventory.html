@@ -3,50 +3,59 @@
 {% block title %}{{ a.tab_inventory }} — {{ t.brand }}{% endblock %}
 {% block content %}
 {% include 'assets/_chrome.html' %}
-<h2>{{ a.tab_inventory }}</h2>
-<div class="av-toolbar">
-  <a class="btn btn-outline btn-sm" href="?export=1">{{ a.excel_export }}</a>
-  <a class="btn btn-primary btn-sm" href="{% url 'asset_inventory_new' %}">+ {{ a.new_count }}</a>
-  <form method="get" class="grow"><input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_count }}"><button class="btn btn-outline btn-sm" type="submit" name="filters" value="1">{{ a.more_filters }}</button><button class="btn btn-primary btn-sm" type="submit">{{ a.search_btn }}</button></form>
+<div class="av-formhead">
+  <h2 class="av-title">{{ a.tab_inventory }}</h2>
+  <span class="av-right"></span>
+  <a class="btn btn-outline btn-sm av-green" href="?export=1">{% icon 'download' %}{{ a.excel_export }}</a>
+  <a class="btn btn-primary btn-sm" href="{% url 'asset_inventory_new' %}">{% icon 'plus' %}{{ a.new_count }}</a>
 </div>
+<form method="get" class="av-toolbar">
+  <span class="av-search">{% icon 'search' %}<input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_count }}"></span>
+  <button class="btn btn-outline btn-sm av-blue" type="submit" name="filters" value="1">{% icon 'filter' %}{{ a.more_filters }}{% icon 'chevron-down' %}</button>
+  <button class="btn btn-primary btn-sm" type="submit">{% icon 'search' %}{{ a.search_btn }}</button>
+</form>
 {% include 'assets/_filters.html' with clear_url='/app/assets/inventory/' filter_kind='inventory' %}
-<h3>{{ a.counts_done }}</h3>
-<form method="post" action="{% url 'asset_inventory_bulk' %}">
+<form method="post" action="{% url 'asset_inventory_bulk' %}" class="av-section av-card">
   {% csrf_token %}
-  <div class="av-toolbar">
-    <span data-selected-count>0 ta tanlandi</span>
-    <label>{{ a.bulk_action }}
-      <select name="bulk_action"><option value="confirm">Tasdiqlash</option><option value="cancel">Bekor qilish</option></select>
-    </label>
-    <span class="av-note">Tasdiqlash yoki bekor qilish</span>
-    <button class="btn btn-outline btn-sm" type="submit">{{ a.apply }}</button>
-  </div>
-  <div class="av-scroll panel-card">
+  <h2>{{ a.counts_done }}
+    <span class="av-right av-bulk">
+      <span class="av-chipcount" data-selected-count data-word="ta tanlandi">0 ta tanlandi</span>
+      <label>{{ a.bulk_action }}:
+        <span class="av-bulk-pick"><select name="bulk_action"><option value="confirm">Tasdiqlash</option><option value="cancel">Bekor qilish</option></select><small>Tasdiqlash yoki bekor qilish</small></span>
+      </label>
+      <button class="btn btn-primary btn-sm" type="submit" data-need-selection-submit>{{ a.apply }}</button>
+    </span>
+  </h2>
+  <div class="av-scroll">
     <table class="av-table">
-      <thead><tr><th></th><th>T/R</th><th>Sana</th><th>INV raqami</th><th>Bo‘lim</th><th>Mas’ul</th><th>Komissiya</th><th>Hisob summasi</th><th>Haqiqiy summa</th><th>Farq</th><th>Sabab</th><th>Aybdor</th><th>Holati</th><th>Amallar</th></tr></thead>
+      <thead><tr><th><input class="av-check" type="checkbox" data-check-all aria-label="Barchasini tanlash"></th><th>T/R</th><th>Inventarizatsiya o‘tkazilgan sana</th><th>INV raqami</th><th>Inventarizatsiya o‘tkazilgan bo‘lim</th><th>Mas’ul shaxs</th><th>Komissiya a’zolari</th><th>Buxgalteriya hisobi bo‘yicha jami inventar summasi</th><th>Haqiqatda mavjud inventarlar summasi</th><th>Farq (+/-)</th><th>Farq chiqish sababi</th><th>Aybdor shaxs</th><th>Holati</th><th>Amallar</th></tr></thead>
       <tbody>
         {% for row in rows %}
         <tr>
-          <td><input type="checkbox" name="ids" value="{{ row.pk }}"></td>
-          <td>{{ forloop.counter }}</td>
-          <td>{{ row.counted_at|date:'d.m.Y' }}</td>
-          <td>{{ row.number }}</td>
-          <td>{{ row.departments }}</td>
-          <td>{{ row.mol_names }}</td>
-          <td>{{ row.members }}</td>
-          <td>{% if row.status == 'cancelled' %}—{% else %}{{ row.book_total|somf }}{% endif %}</td>
-          <td>{% if row.status == 'cancelled' %}—{% else %}{{ row.actual_total|somf }}{% endif %}</td>
-          <td>{% if row.status == 'cancelled' %}—{% else %}{{ row.difference|somf }}{% endif %}</td>
-          <td>{{ row.reason|default:"—" }}</td>
-          <td>{{ row.guilty|default:"—" }}</td>
-          <td><span class="av-badge {% if row.status == 'confirmed' %}ok{% elif row.status == 'cancelled' %}mute{% else %}warn{% endif %}">{% if row.status == 'confirmed' %}Tasdiqlangan{% elif row.status == 'cancelled' %}Bekor qilingan{% else %}Jarayonda{% endif %}</span></td>
+          <td class="c"><input class="av-check" type="checkbox" name="ids" value="{{ row.pk }}" {% if row.status != 'open' %}disabled{% endif %}></td>
+          <td class="c">{{ forloop.counter }}</td>
+          <td class="c">{{ row.counted_at|date:'d.m.Y' }}</td>
+          <td class="c"><a class="av-link" href="{% url 'asset_inventory_edit' row.pk %}"><u>{{ row.number }}</u></a></td>
+          <td class="c wrap">{{ row.departments|default:"—" }}</td>
+          <td class="c wrap">{{ row.mol_names|default:"—" }}</td>
+          <td class="wrap">{% for m in row.members|split_csv %}{{ m }}<br>{% empty %}—{% endfor %}</td>
+          <td class="num">{% if row.status == 'cancelled' %}—{% else %}{{ row.book_total|somf }} so‘m{% endif %}</td>
+          <td class="num">{% if row.status == 'cancelled' %}—{% else %}{{ row.actual_total|somf }} so‘m{% endif %}</td>
+          <td class="c">{% if row.status == 'cancelled' %}—{% else %}<span class="av-diff {% if row.difference < 0 %}neg{% elif row.difference > 0 %}pos{% endif %}">{% if row.difference > 0 %}+{% endif %}{{ row.difference|somf }}</span>{% endif %}</td>
+          <td class="c wrap">{{ row.reason|default:"—" }}</td>
+          <td class="c wrap">{{ row.guilty|default:"—" }}</td>
+          <td class="c"><span class="av-badge {% if row.status == 'confirmed' %}ok{% elif row.status == 'cancelled' %}mute{% else %}warn{% endif %}">{% if row.status == 'confirmed' %}Tasdiqlangan{% elif row.status == 'cancelled' %}Bekor qilingan{% else %}Jarayonda{% endif %}</span></td>
           <td>
-            <a class="btn btn-ghost btn-sm" href="{% url 'asset_inventory_edit' row.pk %}">{{ a.view }}</a>
+            <span class="av-row-actions">
+            <a class="btn btn-outline btn-sm av-blue" href="{% url 'asset_inventory_edit' row.pk %}">{% icon 'eye' %}{{ a.view }}</a>
             {% if row.status == 'open' %}
-              <button class="btn btn-ghost btn-sm" form="confirm{{ row.pk }}" type="submit">Tasdiqlash</button>
+              <button class="btn btn-outline btn-sm av-blue" form="confirm{{ row.pk }}" type="submit">{% icon 'check' %}Tasdiqlash</button>
             {% endif %}
+            </span>
           </td>
         </tr>
+        {% empty %}
+        <tr><td colspan="14" class="c">Ma’lumot yo‘q</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -58,4 +67,4 @@
   {% endif %}
 {% endfor %}
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av8"></script>{% endblock %}

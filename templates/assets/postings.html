@@ -3,21 +3,23 @@
 {% block title %}{{ a.postings }} — {{ t.brand }}{% endblock %}
 {% block content %}
 {% include 'assets/_chrome.html' %}
-<h2>{{ a.postings }}</h2>
-<p><a class="btn btn-outline btn-sm" href="{% url 'asset_archive' %}">{{ a.back }}</a></p>
+<div class="av-formhead">
+  <a class="btn btn-outline btn-sm av-blue" href="{% url 'asset_archive' %}">{% icon 'chevron-left' %}{{ a.back }}</a>
+  <h2 class="av-title">{{ a.postings }}</h2>
+</div>
 <div class="av-scroll panel-card">
   <table class="av-table">
     <thead><tr><th>Sana</th><th>Aktiv</th><th>Turi</th><th>Debet</th><th>Kredit</th><th>Summa</th><th>Izoh</th></tr></thead>
     <tbody>
       {% for row in rows %}
       <tr>
-        <td>{{ row.event_date|date:'d.m.Y' }}</td>
-        <td>{{ row.asset.inv_number|default:"—" }}</td>
-        <td>{{ row.kind }}{% if row.correction %} · tuzatish{% endif %}</td>
-        <td>{{ row.debit }}</td><td>{{ row.credit }}</td>
-        <td>{{ row.amount|somf }}</td><td>{{ row.note }}</td>
+        <td class="c">{{ row.event_date|date:'d.m.Y' }}</td>
+        <td class="c"><span class="av-link">{{ row.asset.inv_number|default:"—" }}</span></td>
+        <td class="c">{{ row.kind }}{% if row.correction %} · tuzatish{% endif %}</td>
+        <td class="c">{{ row.debit|default:"—" }}</td><td class="c">{{ row.credit|default:"—" }}</td>
+        <td class="num">{{ row.amount|somf }}</td><td class="wrap">{{ row.note }}</td>
       </tr>
-      {% empty %}<tr><td colspan="7">Provodka yo‘q</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="7" class="c">Provodka yo‘q</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

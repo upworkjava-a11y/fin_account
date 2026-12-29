@@ -3,34 +3,37 @@
 {% block title %}{{ a.tab_archive }} — {{ t.brand }}{% endblock %}
 {% block content %}
 {% include 'assets/_chrome.html' %}
-<h2>{{ a.tab_archive }}</h2>
+<h2 class="av-title">{{ a.tab_archive }}</h2>
 <div class="av-toolbar">
-  <a class="btn btn-outline btn-sm" href="?export=1">{{ a.excel_export }}</a>
-  <a class="btn btn-outline btn-sm" href="{% url 'asset_postings' %}">{{ a.postings }}</a>
+  <a class="btn btn-outline btn-sm av-blue" href="?export=1">{% icon 'download' %}{{ a.excel_export }}</a>
+  <a class="btn btn-outline btn-sm av-blue" href="{% url 'asset_postings' %}">{% icon 'file-check' %}{{ a.postings }}</a>
 </div>
 <div class="av-scroll panel-card">
   <table class="av-table">
-    <thead><tr><th>Inventar</th><th>Nomi</th><th>MXIK</th><th>Saqlash joyi</th><th>MOL</th><th>Chiqim dalolatnomasi</th><th>Chiqim sanasi</th><th>Boshlang‘ich</th><th>Yig‘ilgan</th><th>Qoldiq</th><th>Holati</th><th>Amallar</th></tr></thead>
+    <thead><tr><th>T/R</th><th>Inventar raqami</th><th>Inventar nomi</th><th>MXIK kodi</th><th>Saqlash joyi</th><th>Moddiy javobgar shaxs</th><th>Chiqim dalolatnomasi</th><th>Chiqim sanasi</th><th>Boshlang‘ich qiymat</th><th>Jamg‘arilgan amortizatsiya</th><th>Qoldiq qiymat</th><th>Holati</th><th>Amallar</th></tr></thead>
     <tbody>
       {% for row in rows %}
       <tr>
-        <td>{{ row.inv_number }}</td><td>{{ row.name }}</td><td>{{ row.mxik }}</td>
-        <td>{{ row.warehouse.name|default:"—" }}</td><td>{{ row.mol_name }}</td>
-        <td>{{ row.archive_act }}</td><td>{{ row.archive_date|date:'d.m.Y' }}</td>
-        <td>{{ row.gross_value|somf }}</td><td>{{ row.accumulated|somf }}</td><td>{{ row.residual|somf }}</td>
-        <td><span class="av-badge mute">Arxiv</span></td>
+        <td class="c">{{ forloop.counter }}</td>
+        <td class="c"><span class="av-link">{{ row.inv_number }}</span></td><td class="wrap">{{ row.name }}</td><td class="c">{{ row.mxik|default:"—" }}</td>
+        <td class="c">{{ row.warehouse.name|default:"—" }}</td><td class="c">{{ row.mol_name }}</td>
+        <td class="c">{{ row.archive_act }}</td><td class="c">{{ row.archive_date|date:'d.m.Y' }}</td>
+        <td class="num">{{ row.gross_value|somf }}</td><td class="num">{{ row.accumulated|somf }}</td><td class="num">{{ row.residual|somf }}</td>
+        <td class="c"><span class="av-badge mute">Arxiv</span></td>
         <td>
-          <a href="{% url 'asset_archive_form' row.pk 'sale' %}">{{ a.sale }}</a> ·
-          <a href="{% url 'asset_archive_form' row.pk 'free' %}">{{ a.free }}</a> ·
-          <a href="{% url 'asset_archive_form' row.pk 'return' %}">{{ a.return_service }}</a> ·
-          <a href="{% url 'asset_archive_form' row.pk 'util' %}">{{ a.utilize }}</a>
+          <span class="av-row-actions">
+            <a class="btn btn-outline btn-sm av-blue" href="{% url 'asset_archive_form' row.pk 'sale' %}">{% icon 'banknote' %}{{ a.sale }}</a>
+            <a class="btn btn-outline btn-sm av-blue" href="{% url 'asset_archive_form' row.pk 'free' %}">{% icon 'send' %}{{ a.free }}</a>
+            <a class="btn btn-outline btn-sm av-blue" href="{% url 'asset_archive_form' row.pk 'return' %}">{% icon 'settings' %}Qayta ishga tushirish</a>
+            <a class="btn btn-outline btn-sm av-danger" href="{% url 'asset_archive_form' row.pk 'util' %}">{% icon 'trash-2' %}{{ a.utilize }}</a>
+          </span>
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="12">Arxiv bo‘sh</td></tr>
+      <tr><td colspan="13" class="c">Arxiv bo‘sh</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av8"></script>{% endblock %}

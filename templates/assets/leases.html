@@ -3,37 +3,44 @@
 {% block title %}{{ a.tab_lease }} — {{ t.brand }}{% endblock %}
 {% block content %}
 {% include 'assets/_chrome.html' %}
-<h2>{{ a.tab_lease }}</h2>
+<h2 class="av-title">{{ a.tab_lease }}</h2>
 <div class="av-toolbar">
-  <a class="btn btn-primary btn-sm" href="{% url 'asset_lease_new' %}">+ {{ a.new_lease }}</a>
-  <a class="btn btn-outline btn-sm" href="?export=1">{{ a.excel_export }}</a>
-  <form method="get" class="grow"><input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_lease }}"><button class="btn btn-outline btn-sm" type="submit" name="filters" value="1">{{ a.more_filters }}</button><button class="btn btn-primary btn-sm" type="submit">{{ a.search_btn }}</button></form>
+  <a class="btn btn-primary btn-sm" href="{% url 'asset_lease_new' %}">{% icon 'plus' %}{{ a.new_lease }}</a>
+  <span class="sep"></span>
+  <a class="btn btn-outline btn-sm av-blue" href="?export=1">{% icon 'download' %}{{ a.excel_export }}</a>
+  <form method="get" class="grow">
+    <span class="av-search">{% icon 'search' %}<input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_lease }}"></span>
+    <button class="btn btn-outline btn-sm av-blue" type="submit" name="filters" value="1">{% icon 'filter' %}{{ a.more_filters }}{% icon 'chevron-down' %}</button>
+    <button class="btn btn-primary btn-sm" type="submit">{% icon 'search' %}{{ a.search_btn }}</button>
+  </form>
 </div>
 {% include 'assets/_filters.html' with clear_url='/app/assets/leases/' filter_kind='lease' %}
 <div class="av-scroll panel-card">
   <table class="av-table">
-    <thead><tr><th>T/R</th><th>Shartnoma</th><th>Sana</th><th>Tugash</th><th>Ijaraga beruvchi</th><th>STIR / JShShIR</th><th>MXIK</th><th>Mulk turi</th><th>Oylik ijara</th><th>JShDS / QQS</th><th>E-ijara</th><th>Holati</th><th></th></tr></thead>
+    <thead><tr><th>T/R</th><th>Shartnoma raqami</th><th>Shartnoma sanasi</th><th>Tugash sanasi</th><th>Ijaraga beruvchi</th><th>STIR / JShShIR</th><th>MXIK kodi</th><th>Mulk turi</th><th>Oylik ijara summasi</th><th>JShDS / QQS</th><th>E-ijara holati</th><th>Shartnoma holati</th><th>Amallar</th></tr></thead>
     <tbody>
       {% for row in rows %}
       <tr>
-        <td>{{ forloop.counter }}</td>
-        <td>{{ row.number }}</td>
-        <td>{{ row.contract_date|date:'d.m.Y' }}</td>
-        <td>{% if row.indefinite %}Muddattsiz{% else %}{{ row.end_date|date:'d.m.Y' }}{% endif %}</td>
-        <td>{{ row.lessor_name }}</td>
-        <td>{{ row.tax_id }}</td>
-        <td>{{ row.mxik }}</td>
-        <td>{{ row.property_type }}</td>
-        <td>{{ row.monthly_amount|somf }}</td>
-        <td>{% if row.tax_kind == 'jshds' %}JShDS {{ row.tax_amount|somf }}{% elif row.tax_kind == 'vat' %}QQS {{ row.tax_amount|somf }}{% else %}—{% endif %}</td>
-        <td>{{ row.e_status|default:"—" }}</td>
-        <td><span class="av-badge {% if row.status == 'active' %}ok{% else %}mute{% endif %}">{% if row.status == 'active' %}Faol{% else %}Yakunlangan{% endif %}</span></td>
-        <td><a class="btn btn-ghost btn-sm" href="{% url 'asset_lease_edit' row.pk %}">{{ a.view }}</a></td>
+        <td class="c">{{ forloop.counter }}</td>
+        <td class="c"><a class="av-link" href="{% url 'asset_lease_edit' row.pk %}">{{ row.number }}</a></td>
+        <td class="c">{{ row.contract_date|date:'d.m.Y' }}</td>
+        <td class="c">{% if row.indefinite %}Muddatsiz{% else %}{{ row.end_date|date:'d.m.Y' }}{% endif %}</td>
+        <td class="wrap">{{ row.lessor_name }}</td>
+        <td class="c">{{ row.tax_id }}</td>
+        <td class="c">{{ row.mxik }}</td>
+        <td class="c wrap">{{ row.property_type }}</td>
+        <td class="num">{{ row.monthly_amount|somf }}</td>
+        <td class="c nowrap">{% if row.tax_kind == 'jshds' %}JShDS:<br>{{ row.tax_amount|somf }}{% elif row.tax_kind == 'vat' %}QQS:<br>{{ row.tax_amount|somf }}{% else %}—{% endif %}</td>
+        <td class="c">{% if row.e_status %}<span class="av-badge {% if 'o‘tgan' in row.e_status or 'otgan' in row.e_status %}ok{% else %}mute{% endif %}">{{ row.e_status }}</span>{% else %}—{% endif %}</td>
+        <td class="c"><span class="av-badge {% if row.status == 'active' %}ok{% else %}warn{% endif %}">{% if row.status == 'active' %}Faol{% else %}Yakunlangan{% endif %}</span></td>
+        <td class="c"><a class="av-eye" href="{% url 'asset_lease_edit' row.pk %}" title="{{ a.view }}" aria-label="{{ a.view }}">{% icon 'eye' %}</a></td>
       </tr>
+      {% empty %}
+      <tr><td colspan="13" class="c">Ma’lumot yo‘q</td></tr>
       {% endfor %}
     </tbody>
-    <tfoot><tr><td colspan="8">{{ a.total }}</td><td>{{ total_rent|somf }}</td><td>JShDS {{ total_jshds|somf }} · QQS {{ total_vat|somf }}</td><td colspan="3"></td></tr></tfoot>
+    <tfoot><tr><td>{{ a.total }}</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="num">{{ total_rent|somf }}</td><td class="c nowrap">JShDS: {{ total_jshds|somf }}<br>QQS: {{ total_vat|somf }}</td><td class="c">—</td><td class="c">—</td><td class="c">—</td></tr></tfoot>
   </table>
 </div>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av8"></script>{% endblock %}

@@ -21,6 +21,17 @@ def somf(value):
 
 
 @register.filter
+def split_csv(value):
+    return [part.strip() for part in str(value).split(',') if part.strip()]
+
+
+@register.filter
+def trim0(value):
+    text = str(value)
+    return text.rstrip('0').rstrip('.') if '.' in text else text
+
+
+@register.filter
 def plain(value):
     if value in (None, ''):
         return '0'

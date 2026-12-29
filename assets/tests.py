@@ -172,6 +172,51 @@ class AssetModuleTests(TestCase):
         confirmed.refresh_from_db()
         self.assertNotEqual(confirmed.order_ref, 'changed')
 
+    def test_registry_month_and_inventory_lines(self):
+        client = eri_client()
+        asset = FixedAsset.objects.get(inv_number='INV-0001')
+        asset.commissioned_on = date(2026, 12, 15)
+        asset.save(update_fields=['commissioned_on'])
+        self.assertNotIn('INV-0001', client.get('/app/assets/?year=2026&month=6').content.decode())
+        self.assertIn('INV-0001', client.get('/app/assets/?year=2026&month=12').content.decode())
+
+        count = AssetCount.objects.get(number='AV-INV-002/2026')
+        client.post(f'/app/assets/inventory/{count.pk}/', {
+            'action': 'save', 'add_line': '1', 'line_inv': 'AV-0099', 'line_name': 'Printer',
+            'members': ['D. Rahimova', 'S. Tursunov'], 'departments': ['1-sex'], 'mol_names': ['B. Usmonov'],
+        })
+        line = count.lines.get(inv_number='AV-0099')
+        self.assertEqual(line.book_qty, 0)
+        self.assertEqual(line.actual_qty, 1)
+        html = client.get(f'/app/assets/inventory/{count.pk}/').content.decode()
+        self.assertIn('<option selected>D. Rahimova</option>', html)
+        self.assertIn('<option selected>S. Tursunov</option>', html)
+
+        from io import BytesIO
+        from openpyxl import Workbook
+        wb = Workbook()
+        ws = wb.active
+        ws.append(['Inventar raqami', 'Nomi', 'MXIK', 'Bolim', 'Miqdor', 'Summa', 'Holati'])
+        ws.append([line.inv_number, 'Printer', '', '1-sex', 1, 500000, 'Yaxshi'])
+        buf = BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        buf.name = 'inventar.xlsx'
+        client.post(f'/app/assets/inventory/{count.pk}/', {'action': 'save', 'import_file': buf})
+        line.refresh_from_db()
+        self.assertEqual(line.actual_amount, Decimal('500000.00'))
+
+        shortage = count.lines.exclude(inv_number='AV-0099').first()
+        client.post(f'/app/assets/inventory/{count.pk}/', {
+            'action': 'save', 'line_id': [shortage.pk],
+            f'line_{shortage.pk}_actual_qty': '0', f'line_{shortage.pk}_actual_amount': '0',
+            f'line_{shortage.pk}_reason': 'Obyekt topilmadi', f'line_{shortage.pk}_condition': 'Topilmadi',
+            f'line_{line.pk}_actual_qty': '1', f'line_{line.pk}_actual_amount': '0',
+        })
+        count.refresh_from_db()
+        self.assertIn('Obyekt topilmadi', count.reason)
+        self.assertEqual(count.guilty, 'Aniqlanmagan')
+
     def test_archive_calculations_and_scrap_receipt(self):
         vat, total, profit = sale_figures(Decimal('30000000'), 12, Decimal('25000000'))
         self.assertEqual(profit, Decimal('5000000.00'))

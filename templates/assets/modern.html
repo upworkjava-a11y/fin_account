@@ -3,79 +3,84 @@
 {% block title %}{{ a.tab_modern }} — {{ t.brand }}{% endblock %}
 {% block content %}
 {% include 'assets/_chrome.html' %}
-<h2>{{ a.tab_modern }}</h2>
+<h2 class="av-title">{{ a.tab_modern }}</h2>
 <div class="av-toolbar">
-  <a class="btn btn-outline btn-sm" href="?export=1">{{ a.excel_export }}</a>
-  <form method="get" class="grow"><input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_registry }}"><button class="btn btn-outline btn-sm" type="submit" name="filters" value="1">{{ a.more_filters }}</button><button class="btn btn-primary btn-sm" type="submit">{{ a.search_btn }}</button></form>
+  <a class="btn btn-outline btn-sm av-blue" href="?export=1">{% icon 'download' %}{{ a.excel_export }}</a>
+  <form method="get" class="grow">
+    <span class="av-search">{% icon 'search' %}<input type="search" name="q" value="{{ q }}" placeholder="{{ a.search_registry }}"></span>
+    <button class="btn btn-outline btn-sm av-blue" type="submit" name="filters" value="1">{% icon 'filter' %}{{ a.more_filters }}{% icon 'chevron-down' %}</button>
+    <button class="btn btn-primary btn-sm" type="submit">{% icon 'search' %}{{ a.search_btn }}</button>
+  </form>
 </div>
 {% include 'assets/_filters.html' with clear_url='/app/assets/modernization/' %}
-<p class="av-note">{{ a.modern_info }}</p>
+<p class="av-note info">{% icon 'info' %}{{ a.modern_info }}</p>
 <div class="av-scroll panel-card">
   <table class="av-table">
-    <thead><tr><th>T/R</th><th>Inventar raqami</th><th>MXIK kodi</th><th>Nomi</th><th>Qolgan muddat (oy)</th><th>Qoldiq qiymati</th><th>Modernizatsiya summasi</th><th>Jami asosiy vosita summasi</th><th>Amallar</th></tr></thead>
+    <thead><tr><th>T/R</th><th>Inventar raqami</th><th>MXIK kodi</th><th>Asosiy vosita nomi</th><th>{{ a.remaining }}</th><th>Qoldiq qiymati</th><th>{{ a.modern_sum }}</th><th>{{ a.asset_total }}</th><th>Amallar</th></tr></thead>
     <tbody>
       {% for row in rows %}
       <tr>
-        <td>{{ forloop.counter }}</td>
-        <td>{{ row.obj.inv_number }}</td>
-        <td>{{ row.obj.mxik|default:"—" }}</td>
-        <td>{{ row.obj.name }}</td>
-        <td>{{ row.obj.remaining_months }}</td>
-        <td>{{ row.residual|somf }}</td>
-        <td>{{ row.obj.modernization_total|somf }}</td>
-        <td>{{ row.total|somf }}</td>
-        <td><button class="btn btn-outline btn-sm" type="button" data-open="modModal" data-action="{% url 'asset_modern_save' row.obj.pk %}" data-title="{{ row.obj.inv_number }} · {{ row.obj.name }}" data-residual="{{ row.obj.residual|plain }}" data-months="{{ row.obj.remaining_months }}" data-history="{% url 'asset_modern_history' row.obj.pk %}" data-rows='{{ row.history|tojson }}'>+ {{ a.add_info }}</button></td>
+        <td class="c">{{ forloop.counter }}</td>
+        <td><a class="av-link" href="{% url 'asset_card' row.obj.pk %}">{{ row.obj.inv_number }}</a></td>
+        <td class="c">{{ row.obj.mxik|default:"—" }}</td>
+        <td class="wrap"><a class="av-link" href="{% url 'asset_card' row.obj.pk %}">{{ row.obj.name }}</a></td>
+        <td class="c">{{ row.obj.remaining_months }}</td>
+        <td class="num">{{ row.residual|somf }}</td>
+        <td class="num">{{ row.obj.modernization_total|somf }}</td>
+        <td class="num">{{ row.total|somf }}</td>
+        <td class="c"><button class="btn btn-outline btn-sm av-blue" type="button" data-open="modModal" data-action="{% url 'asset_modern_save' row.obj.pk %}" data-title="{{ row.obj.inv_number }} · {{ row.obj.name }}" data-residual="{{ row.obj.residual|plain }}" data-months="{{ row.obj.remaining_months }}" data-history="{% url 'asset_modern_history' row.obj.pk %}" data-rows='{{ row.history|tojson }}'>{% icon 'plus' %}{{ a.add_info }}</button></td>
       </tr>
+      {% empty %}
+      <tr><td colspan="9" class="c">Ma’lumot yo‘q</td></tr>
       {% endfor %}
     </tbody>
-    <tfoot><tr><td colspan="5">{{ a.total }}</td><td>{{ tot_res|somf }}</td><td>{{ tot_mod|somf }}</td><td>{{ tot_all|somf }}</td><td></td></tr></tfoot>
+    <tfoot><tr><td colspan="5">{{ a.total }}</td><td class="num">{{ tot_res|somf }}</td><td class="num">{{ tot_mod|somf }}</td><td class="num">{{ tot_all|somf }}</td><td></td></tr></tfoot>
   </table>
 </div>
 <div class="av-modal" id="modModal">
   <div class="av-dialog av-form">
     <h3>Modernizatsiya ma’lumotlari</h3>
-    <p data-title></p>
+    <button class="av-x" type="button" data-close aria-label="{{ a.close }}">{% icon 'x' %}</button>
+    <p class="av-sub" data-title></p>
     <form method="post" data-action-template>
       {% csrf_token %}
-      <div class="av-grid">
+      <div class="av-sections">
         <section class="av-section">
-          <h2>Modernizatsiya qilish</h2>
-          <div data-mod-rows>
+          <h3>Modernizatsiya qilish</h3>
+          <div class="av-grid c1" data-mod-rows>
             <label>Modernizatsiya sanasi<input type="date" name="mod_date" value="{{ today|date:'Y-m-d' }}"></label>
             <label>Modernizatsiya nomi<input name="mod_name"></label>
-            <label>Modernizatsiya summasi<input name="mod_amount" value="0"></label>
+            <label>Modernizatsiya summasi<input name="mod_amount" value="0" inputmode="decimal"></label>
           </div>
-          <button class="btn btn-outline btn-sm" type="button" data-mod-more>+ Yana modernizatsiya qo‘shish</button>
+          <button class="btn btn-outline btn-sm av-blue av-gap" type="button" data-mod-more>{% icon 'plus' %}Yana modernizatsiya qo‘shish</button>
         </section>
         <section class="av-section">
-          <h2>Muddat qo‘shish</h2>
-          <label>Dalolatnoma raqami<input name="act_number"></label>
-          <label>Dalolatnoma sanasi<input type="date" name="act_date" value="{{ today|date:'Y-m-d' }}"></label>
-          <label>Qo‘shiladigan muddat (oy)<input name="added_months" value="0"></label>
+          <h3>Muddat qo‘shish</h3>
+          <div class="av-grid c1">
+            <label>Dalolatnoma raqami<input name="act_number"></label>
+            <label>Dalolatnoma sanasi<input type="date" name="act_date" value="{{ today|date:'Y-m-d' }}"></label>
+            <label>Qo‘shiladigan muddat (oy)<input name="added_months" value="0" inputmode="numeric"></label>
+          </div>
         </section>
       </div>
-      <p class="av-note">Bitta blokni yoki ikkalasini to‘ldirish mumkin.</p>
-      <p>Tasdiqlashdan oldingi hisob</p>
-      <p>Qoldiq qiymat: <b data-mod-residual>0</b> so‘m</p>
-      <p>Qolgan muddat: <b data-mod-months>0</b> oy</p>
-      <h3>Modernizatsiya va muddat o‘zgarishlari tarixi</h3>
-      <ul data-mod-history></ul>
+      <p class="av-note">{% icon 'info' %}Bitta blokni yoki ikkalasini to‘ldirish mumkin.</p>
+      <section class="av-section">
+        <h3>Tasdiqlashdan oldingi hisob</h3>
+        <div class="av-grid">
+          <div>Qoldiq qiymati:<br><b data-mod-residual>0</b> so‘m</div>
+          <div>Qolgan muddat:<br><b data-mod-months>0</b> oy</div>
+        </div>
+      </section>
+      <h4 class="av-h4">Modernizatsiya va muddat o‘zgarishlari tarixi</h4>
+      <table class="av-mini"><thead><tr><th>Sana</th><th>Modernizatsiya nomi</th><th>Qo‘shilgan summa</th><th>Qo‘shilgan oy</th><th>Dalolatnoma raqami</th></tr></thead><tbody data-mod-history></tbody></table>
       <div class="av-actions">
-        <button class="btn btn-outline" type="button" data-close>{{ a.cancel }}</button>
-        <a class="btn btn-outline" id="histLink" href="#">Tarixni Excelga eksport qilish</a>
-        <button class="btn btn-outline" type="submit" name="draft" value="1">Qoralama</button>
-        <button class="btn btn-primary" type="submit">{{ a.confirm }}</button>
+        <button class="btn btn-outline av-blue" type="button" data-close>{{ a.cancel }}</button>
+        <a class="btn btn-outline av-blue" id="histLink" href="#">{% icon 'file-spreadsheet' %}Tarixni Excelga eksport qilish</a>
+        <button class="btn btn-outline av-blue" type="submit" name="draft" value="1">Qoralama</button>
+        <button class="btn btn-primary" type="submit">{% icon 'check' %}{{ a.confirm }}</button>
       </div>
     </form>
   </div>
 </div>
-<script>
-document.querySelectorAll('[data-history]').forEach(function (btn) {
-  btn.addEventListener('click', function () {
-    var link = document.getElementById('histLink');
-    if (link) link.href = btn.dataset.history;
-  });
-});
-</script>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av3"></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/assets.js' %}?v=av8"></script>{% endblock %}
