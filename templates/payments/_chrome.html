@@ -1,0 +1,10 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/recon.css' %}?v=rc16">
+<div class="rc-head">
+  <h1 class="page-title rc-title">{% icon 'file-text' %}{{ r.title }}</h1>
+</div>
+<nav class="rc-tabs" aria-label="{{ r.title }}">
+  {% for tab in rc_tabs %}
+    <a class="rc-tab {% if tab.active %}active{% endif %}" href="{{ tab.url }}">{{ tab.label }}</a>
+  {% endfor %}
+</nav>

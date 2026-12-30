@@ -1,0 +1,55 @@
+{% extends 'base_app.html' %}
+{% load static recon_extras %}
+{% block title %}{{ r.tax_detail }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'payments/_chrome.html' %}
+<a class="rc-back" href="{% url 'recon_debts' %}?date={{ on_date|iso }}">{% icon 'chevron-left' %}{{ r.back_registry }}</a>
+<h2 class="rc-h2">{% icon 'file-text' %}{{ r.tax_detail }}</h2>
+<section class="panel-card rc-info">
+  <p>{{ r.tax_kind }} <b>{{ tax.name }}</b> <span class="rc-pill {{ side }}">{% if side == 'debitor' %}{{ r.debitor }}{% else %}{{ r.kreditor }}{% endif %}</span></p>
+  <p>{{ r.tax_code }} <b>{{ tax.code }}</b></p>
+</section>
+<section class="panel-card">
+  <div class="rc-rowhead">
+    <h3>{% if side == 'kreditor' %}{{ r.tax_docs_credit }}{% else %}{{ r.tax_docs_debit }}{% endif %}</h3>
+    <span>{{ r.sums_in }}</span>
+    <a class="btn btn-outline btn-sm rc-green" href="?side={{ side }}&date={{ on_date|iso }}&q={{ q }}&export=1">{% icon 'file-spreadsheet' %}{{ r.excel_export }}</a>
+  </div>
+  <form class="rc-toolbar" method="get">
+    <input type="hidden" name="side" value="{{ side }}"><input type="hidden" name="date" value="{{ on_date|iso }}">
+    <span class="rc-search">{% icon 'search' %}<input type="search" name="q" value="{{ q }}" placeholder="{{ r.search_doc }}"></span>
+    <button class="btn btn-primary btn-sm" type="submit">{{ r.search_btn }}</button>
+  </form>
+  <div class="rc-scroll">
+    <table class="rc-table">
+      <thead><tr>
+        <th>{{ r.col_no }}</th><th>{{ r.col_doc_date }}</th><th>{{ r.col_doc_no }}</th><th>{{ r.col_doc_kind }}</th>
+        <th>{{ r.col_assessed }}</th><th>{{ r.col_paid }}</th>
+        <th>{% if side == 'kreditor' %}{{ r.col_balance }}{% else %}{{ r.col_overpay }}{% endif %}</th>
+      </tr></thead>
+      <tbody>
+        {% for d in docs %}
+        <tr>
+          <td class="c">{{ forloop.counter }}</td>
+          <td class="c">{{ d.obj.date|dmy }}</td>
+          <td><a class="rc-link" href="{% url 'recon_tax_doc' d.obj.pk %}">{{ d.obj.number }}</a></td>
+          <td>{{ d.obj.kind }}</td>
+          <td class="num">{{ d.assessed|somf }}</td>
+          <td class="num">{{ d.paid|somf }}</td>
+          <td class="num">{{ d.shown|somf }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="c">{{ r.no_rows }}</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr>
+        <td colspan="4">{{ r.total }}</td>
+        <td class="num">{{ totals.assessed|somf }}</td>
+        <td class="num">{{ totals.paid|somf }}</td>
+        <td class="num">{{ totals.balance|somf }}</td>
+      </tr></tfoot>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/recon.js' %}?v=rc1"></script>{% endblock %}

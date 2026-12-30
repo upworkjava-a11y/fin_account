@@ -1,0 +1,102 @@
+{% extends 'base_app.html' %}
+{% load static recon_extras %}
+{% block title %}{{ r.cp_detail }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'payments/_chrome.html' %}
+<a class="rc-back" href="{% url 'recon_debts' %}?date={{ on_date|iso }}">{% icon 'chevron-left' %}{{ r.back_registry }}</a>
+<h2 class="rc-h2">{% icon 'file-text' %}{{ r.cp_detail }}</h2>
+<p class="rc-warn">{{ status_line }}</p>
+<section class="panel-card rc-info">
+  <h3>{{ r.cp_info }}</h3>
+  <div class="rc-info-grid">
+    <div>
+      <p>{{ r.f_name }} <b>{{ cp.name }}</b> <span class="rc-pill {{ side }}">{% if side == 'debitor' %}{{ r.debitor }}{% else %}{{ r.kreditor }}{% endif %}</span></p>
+      <p>{{ r.f_stir }} <b>{{ cp.stir }}</b></p>
+      <p>{{ r.f_director }} <b>{{ profile.director|dash }}</b></p>
+    </div>
+    <div>
+      <p>{{ r.f_address }} <b>{{ cp.address|dash }}</b></p>
+      <p>{{ r.f_phone }} <b>{{ phones }}</b></p>
+      <p>{{ r.f_account }} <b>{{ cp.account|spaced }}</b> · {{ r.f_mfo }} <b>{{ cp.mfo|dash }}</b></p>
+      <p>{{ r.f_kind }} <b>{{ profile.kind }}</b></p>
+    </div>
+  </div>
+</section>
+<section class="panel-card">
+  <h3>{{ r.by_contract }}</h3>
+  <form class="rc-toolbar" method="get">
+    <input type="hidden" name="side" value="{{ side }}"><input type="hidden" name="date" value="{{ on_date|iso }}">
+    <span class="rc-search">{% icon 'search' %}<input type="search" name="q" value="{{ q }}" placeholder="{{ r.search_contract }}"></span>
+    <button class="btn btn-outline btn-sm rc-blue" type="submit" name="filters" value="1">{% icon 'filter' %}{{ r.more_filters }}</button>
+    <a class="btn btn-outline btn-sm rc-green" href="?side={{ side }}&date={{ on_date|iso }}&q={{ q }}&export=1">{% icon 'file-spreadsheet' %}{{ r.excel_export }}</a>
+  </form>
+  <div class="rc-scroll">
+    <table class="rc-table">
+      <thead><tr>
+        <th>{{ r.col_no }}</th><th>{{ r.col_contract_no }}</th><th>{{ r.col_contract_date }}</th><th>{{ r.col_contract_sum }}</th>
+        <th>{{ r.col_invoice_sum }}</th><th>{{ r.col_paid_total }}</th><th>{{ r.col_balance }}</th>
+      </tr></thead>
+      <tbody>
+        {% for c in contracts %}
+        <tr class="rc-expand" data-expand="inv-{{ forloop.counter }}">
+          <td class="c"><button class="rc-chev" type="button">{% icon 'chevron-right' %}</button> {{ forloop.counter }}</td>
+          <td>{{ c.number }}</td>
+          <td class="c">{{ c.date|dmy }}</td>
+          <td class="num">{{ c.amount|somf }}</td>
+          <td class="num">{{ c.invoice_sum|somf }}</td>
+          <td class="num">{{ c.paid|somf }}</td>
+          <td class="num">{{ c.balance|somf }}</td>
+        </tr>
+        <tr class="rc-sub {% if forloop.first %}open{% endif %}" id="inv-{{ forloop.counter }}">
+          <td colspan="7">
+            <h4>{{ r.by_invoice }}</h4>
+            <table class="rc-table">
+              <thead><tr>
+                <th>{{ r.col_ehf_no }}</th><th>{{ r.col_ehf_date }}</th><th>{{ r.col_due }}</th><th>{{ r.col_ehf_sum }}</th>
+                <th>{{ r.col_paid }}</th><th>{{ r.col_balance }}</th><th>{{ r.col_dpd }}</th>
+              </tr></thead>
+              <tbody>
+                {% for inv in c.invoices %}
+                <tr>
+                  <td><span class="rc-link">{{ inv.obj.number }}</span></td>
+                  <td class="c">{{ inv.obj.date|dmy }}</td>
+                  <td class="c">{{ inv.due|dmy }}</td>
+                  <td class="num">{{ inv.amount|somf }}</td>
+                  <td class="num">{{ inv.paid|somf }}</td>
+                  <td class="num">{{ inv.balance|somf }}</td>
+                  <td class="c"><span class="rc-pill dpd {{ inv.dpd|dpd_tone }}">{{ inv.dpd }} {{ r.days }}</span></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+              <tfoot><tr><td colspan="3">{{ r.total }}</td><td class="num">{{ c.invoice_sum|somf }}</td><td class="num">{{ c.paid|somf }}</td><td class="num">{{ c.balance|somf }}</td><td></td></tr></tfoot>
+            </table>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="c">{{ r.no_rows }}</td></tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr>
+        <td colspan="3">{{ r.total }}</td>
+        <td class="num">{{ totals.contracts|somf }}</td>
+        <td class="num">{{ totals.invoices|somf }}</td>
+        <td class="num">{{ totals.paid|somf }}</td>
+        <td class="num">{{ totals.balance|somf }}</td>
+      </tr></tfoot>
+    </table>
+  </div>
+  {% if advance %}
+    <p class="rc-note">{{ r.advance }}: {{ advance|somf }} so‘m</p>
+  {% endif %}
+</section>
+<section>
+  <h3>{{ r.summary }}</h3>
+  <div class="rc-cards">
+    <article><span>{{ r.sum_contracts }}</span><b>{{ totals.contracts|somf }} so‘m</b></article>
+    <article><span>{{ r.sum_invoices }}</span><b>{{ totals.invoices|somf }} so‘m</b></article>
+    <article><span>{{ r.sum_paid }}</span><b>{{ totals.paid|somf }} so‘m</b></article>
+    <article><span>{{ r.sum_balance }}</span><b>{{ totals.balance|somf }} so‘m</b></article>
+  </div>
+</section>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/recon.js' %}?v=rc1"></script>{% endblock %}

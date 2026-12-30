@@ -69,13 +69,7 @@ def site_context(request):
             ],
         ),
         _item(
-            'payments', t['mod_payments'], 'pay_history', ['/app/payments/'], 'credit-card',
-            [
-                (t['pay_history'], 'pay_history'),
-                (t['pay_create'], 'pay_create'),
-                (t['recon_tax'], 'recon_tax'),
-                (t['recon_cp'], 'recon_counterparties'),
-            ],
+            'payments', t['mod_payments'], 'recon_debts', ['/app/payments/'], 'file-text',
         ),
         _item(
             # Asosiy vositalar keeps its own eight-tab bar.

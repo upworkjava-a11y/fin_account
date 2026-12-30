@@ -1,0 +1,198 @@
+{% extends 'base_app.html' %}
+{% load static recon_extras %}
+{% block title %}{{ r.tab_debts }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'payments/_chrome.html' %}
+<form class="rc-toolbar" method="get">
+  <label class="rc-date">{{ r.as_of }} <input type="date" name="date" value="{{ on_date|iso }}" onchange="this.form.submit()"></label>
+  <span class="rc-search">{% icon 'search' %}<input type="search" name="q" value="{{ q }}" placeholder="{{ r.search_debts }}"></span>
+  <label>{{ r.debt_type }}
+    <select name="side" onchange="this.form.submit()">
+      <option value="">{{ r.all }}</option>
+      <option value="debitor" {% if side == 'debitor' %}selected{% endif %}>{{ r.debitor }}</option>
+      <option value="kreditor" {% if side == 'kreditor' %}selected{% endif %}>{{ r.kreditor }}</option>
+    </select>
+  </label>
+  <button class="btn btn-primary btn-sm" type="submit">{{ r.search_btn }}</button>
+  <button class="btn btn-outline btn-sm rc-blue" type="submit" name="filters" value="1">{% icon 'filter' %}{{ r.more_filters }}{% icon 'chevron-down' %}</button>
+  <a class="btn btn-outline btn-sm rc-green" href="?export=1&date={{ on_date|iso }}&q={{ q|urlencode }}&side={{ side }}&kind={{ kind }}&from={{ get.from }}&to={{ get.to }}&dpd={{ get.dpd }}">{% icon 'file-spreadsheet' %}{{ r.excel_export }}</a>
+</form>
+{% if filters_open %}
+<form class="rc-filters" method="get">
+  <input type="hidden" name="date" value="{{ on_date|iso }}">
+  <input type="hidden" name="q" value="{{ q }}">
+  <input type="hidden" name="side" value="{{ side }}">
+  <label>{{ r.filter_kind }}
+    <select name="kind">
+      <option value="">{{ r.all }}</option>
+      <option value="cp" {% if kind == 'cp' %}selected{% endif %}>{{ r.kind_cp }}</option>
+      <option value="tax" {% if kind == 'tax' %}selected{% endif %}>{{ r.kind_tax }}</option>
+    </select>
+  </label>
+  <label>{{ r.balance_from }} <input name="from" value="{{ get.from }}"></label>
+  <label>{{ r.balance_to }} <input name="to" value="{{ get.to }}"></label>
+  <label>{{ r.dpd_from }} <input name="dpd" value="{{ get.dpd }}"></label>
+  <button class="btn btn-primary btn-sm" type="submit">{{ r.search_btn }}</button>
+  <a class="btn btn-outline btn-sm" href="{% url 'recon_debts' %}">{{ r.clear }}</a>
+</form>
+{% endif %}
+<div class="rc-status">
+  <p class="rc-warn">{% icon 'file-text' %}{{ status_line }}</p>
+  <button class="btn btn-outline btn-sm rc-red" type="button" data-open="bank-modal">{{ r.bank_upload }}</button>
+  <button class="btn btn-primary btn-sm" type="button" data-open="opening-modal">{% icon 'plus' %}{{ r.add_opening }}</button>
+</div>
+<div class="rc-scroll panel-card">
+  <table class="rc-table">
+    <thead><tr>
+      <th>{{ r.col_no }}</th><th>{{ r.col_kind }}</th><th>{{ r.col_name }}</th><th>{{ r.col_code }}</th>
+      <th>{{ r.col_side }}</th><th>{{ r.col_count }}</th><th>{{ r.col_balance }}</th><th>{{ r.col_actions }}</th>
+    </tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="c">{{ forloop.counter }}</td>
+        <td class="c">{% if row.kind == 'cp' %}{{ r.kind_cp }}{% else %}{{ r.kind_tax }}{% endif %}</td>
+        <td>{{ row.name }}</td>
+        <td class="c">{{ row.code }}</td>
+        <td class="c"><span class="rc-pill {{ row.side }}">{% if row.side == 'debitor' %}{{ r.debitor }}{% else %}{{ r.kreditor }}{% endif %}</span></td>
+        <td class="c">{{ row.count }}</td>
+        <td class="num">{{ row.balance|somf }}</td>
+        <td class="c rc-actions">
+          {% if row.kind == 'cp' %}
+            <a class="rc-icon" href="{% url 'recon_cp_detail' row.pk %}?side={{ row.side }}&date={{ on_date|iso }}" title="{{ r.view }}">{% icon 'eye' %}</a>
+          {% else %}
+            <a class="rc-icon" href="{% url 'recon_tax_detail' row.pk %}?side={{ row.side }}&date={{ on_date|iso }}" title="{{ r.view }}">{% icon 'eye' %}</a>
+          {% endif %}
+          <a class="rc-icon" href="{% url 'recon_act_pdf' row.kind row.pk %}?side={{ row.side }}&date={{ on_date|iso }}" title="{{ r.act_pdf }}">{% icon 'file-text' %}</a>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8" class="c">{{ r.no_debts }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="rc-totals">
+  <span>{{ r.total_debit }} {{ total_debit|somf }} so‘m</span>
+  <span>{{ r.total_credit }} {{ total_credit|somf }} so‘m</span>
+</div>
+
+<div class="rc-modal {% if opening_open %}open{% endif %}" id="opening-modal">
+  <div class="rc-dialog lg">
+    <button class="rc-x" type="button" data-close>{% icon 'x' %}</button>
+    <h3>{{ r.opening_title }}</h3>
+    <form method="post" action="{% url 'recon_opening_save' %}" id="opening-form">
+      {% csrf_token %}
+      <div class="rc-toolbar">
+        <label>{{ r.opening_date }} <input type="date" name="opening_date" value="{{ opening_default|iso }}"></label>
+        <label>{{ r.debt_type }}
+          <select name="side">
+            <option value="debitor">{{ r.debitor }}</option>
+            <option value="kreditor">{{ r.kreditor }}</option>
+          </select>
+        </label>
+        <label>{{ r.subject_type }}
+          <select name="subject" data-subject>
+            <option value="tax">{{ r.kind_tax }}</option>
+            <option value="cp">{{ r.kind_cp }}</option>
+          </select>
+        </label>
+      </div>
+      <div class="rc-toolbar">
+        <a class="btn btn-outline btn-sm" id="opening-template" href="{% url 'recon_opening_template' %}?subject=tax">{{ r.excel_template }}</a>
+        <button class="btn btn-primary btn-sm" type="button" data-open="opening-import">{{ r.excel_import }}</button>
+      </div>
+      <div id="opening-tax">
+        <div class="rc-rowhead"><strong>{{ r.balance_info }}</strong> <button class="btn btn-outline btn-sm" type="button" data-add="tax-rows">+ {{ r.add_row }}</button></div>
+        <p class="rc-note">{{ r.manual_or_excel }}</p>
+        <div class="rc-table-wrap"><table class="rc-table"><thead><tr>
+          <th>{{ r.col_no }}</th><th>{{ r.col_doc_date }}</th><th>{{ r.col_doc_no }}</th><th>{{ r.col_doc_kind }}</th>
+          <th>{{ r.tax_name }}</th><th>{{ r.tax_code_short }}</th><th class="rc-balance-label">{{ r.col_overpay }}</th>
+        </tr></thead><tbody id="tax-rows">
+          <tr>
+            <td class="c">1</td>
+            <td><input type="date" name="doc_date"></td>
+            <td><input name="doc_number"></td>
+            <td><select name="doc_kind">{% for k in doc_kinds %}<option>{{ k }}</option>{% endfor %}</select></td>
+            <td><select name="tax_name" data-tax>{% for tax in tax_types %}<option value="{{ tax.name }}" data-code="{{ tax.code }}">{{ tax.name }}</option>{% endfor %}</select></td>
+            <td><input name="tax_code" value="{{ tax_types.0.code }}"></td>
+            <td><input name="amount" class="rc-amount"></td>
+            <input type="hidden" name="row_side" value="debitor">
+          </tr>
+        </tbody></table></div>
+        <p>{{ r.rows_total }} <b id="tax-count">1</b> · {{ r.balance_total }} <b id="tax-sum">0</b> so‘m</p>
+      </div>
+      <div id="opening-cp" hidden>
+        <h4>{{ r.cp_info }}</h4>
+        <div class="rc-grid">
+          <label>{{ r.company_name }} * <input name="name"></label>
+          <label>{{ r.stir }} * <input name="stir"></label>
+          <label>{{ r.director }} * <input name="director"></label>
+          <label>{{ r.phone }} <input name="phone"></label>
+          <label>{{ r.cp_kind }} <select name="kind">{% for k in cp_kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
+          <label>{{ r.account }} <input name="account"></label>
+          <label>{{ r.mfo }} <input name="mfo"></label>
+        </div>
+        <div class="rc-rowhead"><strong>{{ r.contracts_invoices }}</strong> <button class="btn btn-outline btn-sm" type="button" data-add="cp-rows">+ {{ r.add_row }}</button></div>
+        <div class="rc-table-wrap"><table class="rc-table"><thead><tr>
+          <th>{{ r.col_no }}</th><th>{{ r.col_contract_no }}</th><th>{{ r.start_date }}</th><th>{{ r.end_date }}</th>
+          <th>{{ r.col_contract_sum }}</th><th>{{ r.col_ehf_no }}</th><th>{{ r.col_ehf_date }}</th><th>{{ r.col_ehf_sum }}</th>
+          <th>{{ r.paid_total }}</th><th>{{ r.balance_due }}</th>
+        </tr></thead><tbody id="cp-rows">
+          <tr>
+            <td class="c">1</td>
+            <td><input name="contract_number"></td>
+            <td><input type="date" name="start"></td>
+            <td><input type="date" name="end"></td>
+            <td><input name="contract_amount"></td>
+            <td><input name="ehf_number"></td>
+            <td><input type="date" name="ehf_date"></td>
+            <td><input name="ehf_amount"></td>
+            <td><input name="paid"></td>
+            <td><input name="balance"></td>
+            <input type="hidden" name="row_side" value="debitor">
+          </tr>
+        </tbody></table></div>
+        <p class="rc-note">{{ r.no_ehf_hint }}</p>
+      </div>
+      <div class="rc-foot">
+        <button class="btn btn-outline" type="button" data-close>{{ r.cancel }}</button>
+        <button class="btn btn-primary" type="submit" {% if rc_guest %}disabled{% endif %}>{{ r.confirm }}</button>
+      </div>
+    </form>
+    <form method="post" action="{% url 'recon_opening_import' %}" enctype="multipart/form-data" id="opening-import" class="rc-modal">
+      {% csrf_token %}
+      <input type="hidden" name="subject" id="import-subject" value="tax">
+      <div class="rc-dialog sm">
+        <h3>{{ r.excel_import }}</h3>
+        <input type="file" name="file" accept=".xlsx" required>
+        <div class="rc-foot">
+          <button class="btn btn-outline" type="button" data-close>{{ r.cancel }}</button>
+          <button class="btn btn-primary" type="submit" {% if rc_guest %}disabled{% endif %}>{{ r.excel_import }}</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="rc-modal {% if bank_open %}open{% endif %}" id="bank-modal">
+  <form class="rc-dialog" method="post" action="{% url 'recon_bank_upload' %}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <button class="rc-x" type="button" data-close>{% icon 'x' %}</button>
+    <h3>{{ r.bank_title }}</h3>
+    <label>{{ r.bank_account }}
+      <select name="account">{% for acc in accounts %}<option value="{{ acc.number }}">{{ acc.number|spaced }} · {{ acc.type }}</option>{% endfor %}</select>
+    </label>
+    <label>{{ r.period_from }} <input type="date" name="period_from"></label>
+    <label>{{ r.period_to }} <input type="date" name="period_to" value="{{ today|iso }}" required></label>
+    <label>{{ r.choose_file }} <input type="file" name="file" accept=".xlsx" required></label>
+    <a href="{% url 'recon_bank_template' %}">{{ r.excel_template }}</a>
+    <div class="rc-foot">
+      <button class="btn btn-outline" type="button" data-close>{{ r.cancel }}</button>
+      <button class="btn btn-primary" type="submit" {% if rc_guest %}disabled{% endif %}>{{ r.confirm }}</button>
+    </div>
+  </form>
+</div>
+{% if imported %}{{ imported|json_script:"recon-import" }}{% endif %}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/recon.js' %}?v=rc2"></script>{% endblock %}

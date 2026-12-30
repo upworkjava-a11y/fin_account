@@ -97,7 +97,7 @@ ADMIN_SETTINGS = dict(
     ADMIN_PASSWORD_HASH=MD5PasswordHasher().encode(ADMIN_PASSWORD, 'testsalt'),
 )
 MODULE_URLS = [
-    'app_dashboard', 'org_main', 'tax_journal', 'bank_turnover', 'pay_history',
+    'app_dashboard', 'org_main', 'tax_journal', 'bank_turnover', 'recon_debts',
     'asset_registry', 'tmz_registry', 'ehf_incoming', 'hr_employees',
 ]
 

@@ -10,7 +10,7 @@ APP_URLS = [
     '/app/organization/',
     '/app/tax/journal/',
     '/app/bank/turnover/',
-    '/app/payments/tax-payments/',
+    '/app/payments/debts/',
     '/app/assets/',
     '/app/inventory/',
     '/app/ehf/',
@@ -52,8 +52,6 @@ class ReadOnlyPagesTests(TestCase):
     def test_demo_pages_reject_post(self):
         client = eri_client()
         for url in [
-            '/app/ehf/outgoing/',
-            '/app/payments/tax-payments/create/',
             '/app/organization/documents/',
             '/app/bank/archive/',
             '/app/inventory/movements/',

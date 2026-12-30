@@ -1,0 +1,172 @@
+{% extends 'base_app.html' %}
+{% load static recon_extras %}
+{% block title %}{{ r.tab_parties }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'payments/_chrome.html' %}
+<a class="rc-back" href="{% url 'recon_debts' %}">{% icon 'chevron-left' %}{{ r.back_registry }}</a>
+<h2 class="rc-h2">{% icon 'file-text' %}{{ r.tab_parties }}</h2>
+<div class="rc-subtabs">
+  <a class="{% if show == 'active' %}on green{% endif %}" href="?show=active">{{ r.active_parties }}</a>
+  <a class="{% if show == 'inactive' %}on red{% endif %}" href="?show=inactive">{{ r.inactive_parties }}</a>
+  <div class="rc-add">
+    <button class="btn btn-primary btn-sm" type="button" data-add-menu aria-expanded="false" aria-haspopup="true">{% icon 'plus' %}{{ r.add }}{% icon 'chevron-down' %}</button>
+    <div class="rc-menu">
+      <button type="button" data-open="add-party">{{ r.add_party }}</button>
+      <button type="button" data-open="import-party">{{ r.import_parties }}</button>
+    </div>
+  </div>
+</div>
+<p class="rc-note">{{ r.residency_note }}</p>
+<form class="rc-toolbar" method="get">
+  <input type="hidden" name="show" value="{{ show }}">
+  <span class="rc-search">{% icon 'search' %}<input type="search" name="q" value="{{ q }}" placeholder="{{ r.search_party }}"></span>
+  <button class="btn btn-primary btn-sm" type="submit">{{ r.search_btn }}</button>
+  <a class="btn btn-outline btn-sm rc-green" href="?show={{ show }}&q={{ q }}&export=1">{% icon 'file-spreadsheet' %}{{ r.excel_export }}</a>
+</form>
+<div class="rc-scroll panel-card">
+  <table class="rc-table">
+    <thead><tr>
+      <th>{{ r.col_no }}</th><th>{{ r.col_party }}</th><th>{{ r.col_residency }}</th><th>{{ r.col_country }}</th>
+      <th>{{ r.col_tin }}</th><th>{{ r.col_cp_kind }}</th><th>{{ r.col_director }}</th><th class="rc-phone-col">{{ r.col_phone }}</th>
+      <th>{{ r.col_mfo }}</th><th>{{ r.col_account }}</th>
+      {% if show == 'active' %}<th>{{ r.col_active_contracts }}</th>{% endif %}
+      <th>{{ r.col_inactive_contracts }}</th><th>{{ r.col_max_dpd }}</th><th>{{ r.col_class }}</th><th>{{ r.col_actions }}</th>
+    </tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="c">{{ forloop.counter }}</td>
+        <td>{{ row.cp.name }}</td>
+        <td class="c">{% if row.profile.residency == 'nonresident' %}{{ r.nonresident }}{% else %}{{ r.resident }}{% endif %}</td>
+        <td class="c">{{ row.profile.country }}</td>
+        <td class="c">{% if row.profile.residency == 'nonresident' %}{{ row.profile.foreign_id|dash }}{% else %}{{ row.cp.stir }}{% endif %}</td>
+        <td class="c">{{ row.profile.kind }}</td>
+        <td>{{ row.profile.director|dash }}</td>
+        <td class="c rc-phone-col">
+          {% if row.phone %}
+            {% with p=row.phone|phone_view %}
+              <span class="rc-phone" title="{{ p.full }}">
+                {% if p.code %}<span class="rc-phone-code">{{ p.code }}</span>{% endif %}
+                <span class="rc-phone-local">{{ p.local }}</span>
+              </span>
+            {% endwith %}
+          {% else %}—{% endif %}
+        </td>
+        <td class="c">{% if row.profile.residency == 'nonresident' %}{{ row.profile.swift|dash }}{% else %}{{ row.cp.mfo|dash }}{% endif %}</td>
+        <td class="c">{{ row.cp.account|spaced }}</td>
+        {% if show == 'active' %}<td class="c">{{ row.info.active }}</td>{% endif %}
+        <td class="c">{{ row.info.inactive }}</td>
+        <td class="c">{{ row.info.dpd }}</td>
+        <td class="c"><span class="rc-pill klass {{ row.info.klass|klass_tone }}">{{ row.info.klass }}</span></td>
+        <td class="c rc-actions">
+          <button class="rc-icon" type="button" data-edit="{{ row.profile.pk }}" title="{{ r.edit }}">{% icon 'pencil' %}</button>
+          <a class="rc-icon" href="{% url 'recon_party_contracts' row.cp.pk %}" title="{{ r.contracts }}">{% icon 'file-text' %}</a>
+        </td>
+      </tr>
+      <template id="edit-{{ row.profile.pk }}">
+        <form method="post" action="{% url 'recon_party_edit' row.profile.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <div class="rc-grid">
+            <label>{{ r.residency }}
+              <select name="residency">
+                <option value="resident" {% if row.profile.residency != 'nonresident' %}selected{% endif %}>{{ r.resident }}</option>
+                <option value="nonresident" {% if row.profile.residency == 'nonresident' %}selected{% endif %}>{{ r.nonresident }}</option>
+              </select>
+            </label>
+            <label>{{ r.country }} <input name="country" value="{{ row.profile.country }}"></label>
+            <label>{{ r.company_name }} * <input name="name" value="{{ row.cp.name }}" required></label>
+            <label>{{ r.stir }} * <input name="stir" value="{{ row.cp.stir }}"></label>
+            <label>{{ r.tin }} <input name="foreign_id" value="{{ row.profile.foreign_id }}"></label>
+            <label>{{ r.director }} * <input name="director" value="{{ row.profile.director }}" required></label>
+            <label>{{ r.cp_kind }} <select name="kind">{% for k in kinds %}<option {% if row.profile.kind == k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+            <label>{{ r.mfo }} <input name="mfo" value="{{ row.cp.mfo }}"></label>
+            <label>{{ r.account }} <input name="account" value="{{ row.cp.account }}"></label>
+          </div>
+          <div class="rc-phones">
+            {% for phone in row.phones %}
+              <label>{{ r.phone }} <input name="phone" value="{{ phone }}"> {% if forloop.first %}<span class="rc-chip">{{ r.main_phone }}</span>{% endif %}</label>
+            {% empty %}
+              <label>{{ r.phone }} <input name="phone" value="{{ row.phone }}"></label>
+            {% endfor %}
+          </div>
+          <input type="hidden" name="primary" value="0">
+          <p class="rc-note">{{ r.required_note }}</p>
+          <div class="rc-foot">
+            <button class="btn btn-outline" type="button" data-close>{{ r.cancel }}</button>
+            <button class="btn btn-primary" type="submit" {% if rc_guest %}disabled{% endif %}>{{ r.save }}</button>
+          </div>
+        </form>
+      </template>
+      {% empty %}
+      <tr><td colspan="15" class="c">{{ r.no_rows }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="rc-note">{{ r.class_legend }}</p>
+
+<div class="rc-modal" id="add-party">
+  <form class="rc-dialog lg" method="post" action="{% url 'recon_party_add' %}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <button class="rc-x" type="button" data-close>{% icon 'x' %}</button>
+    <h3>{{ r.add_title }}</h3>
+    <div class="rc-toolbar">
+      <label class="rc-toggle"><input type="radio" name="residency" value="resident" checked data-residency> {{ r.resident }}</label>
+      <label class="rc-toggle"><input type="radio" name="residency" value="nonresident" data-residency> {{ r.nonresident }}</label>
+    </div>
+    <div class="rc-grid">
+      <label>{{ r.company_name }} * <input name="name" required></label>
+      <label id="stir-label">{{ r.stir }} * <input name="stir"></label>
+      <label id="tin-label" hidden>{{ r.tin }} <input name="foreign_id"></label>
+      <label>{{ r.director }} * <input name="director" required placeholder="Masalan, Ismoilov Alisher Baxtiyorovich"></label>
+      <label>{{ r.phone }} <input name="phone" placeholder="Masalan, +998 90 123 45 67"></label>
+      <label>{{ r.cp_kind }} <select name="kind">{% for k in kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
+      <label>{{ r.account }} <input name="account" placeholder="Masalan, 2020 8000 0000 0000 0001"></label>
+      <label>{{ r.mfo }} <input name="mfo" placeholder="Masalan, 00421"></label>
+      <label>{{ r.country }} <select name="country">{% for c in countries %}<option>{{ c }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="rc-rowhead"><strong>{{ r.contracts }}</strong> <button class="btn btn-outline btn-sm" type="button" data-add="add-contracts">+ {{ r.add_row }}</button></div>
+    <div class="rc-table-wrap"><table class="rc-table"><thead><tr>
+      <th>{{ r.col_no }}</th><th>{{ r.col_contract_no }}</th><th>{{ r.col_contract_date }}</th><th>{{ r.col_end }}</th>
+      <th>{{ r.contract_kind }}</th><th>{{ r.amount }}</th><th>{{ r.currency }}</th><th>{{ r.file }}</th>
+    </tr></thead><tbody id="add-contracts">
+      <tr>
+        <td class="c">1</td>
+        <td><input name="c_number"></td>
+        <td><input type="date" name="c_date"></td>
+        <td><input type="date" name="c_end"></td>
+        <td><select name="c_kind">{% for k in contract_kinds %}<option>{{ k }}</option>{% endfor %}</select></td>
+        <td><input name="c_amount"></td>
+        <td><select name="c_currency">{% for c in currencies %}<option>{{ c }}</option>{% endfor %}</select></td>
+        <td><input type="file" name="c_file_0"></td>
+      </tr>
+    </tbody></table></div>
+    <div class="rc-foot">
+      <button class="btn btn-outline" type="button" data-close>{{ r.cancel }}</button>
+      <button class="btn btn-primary" type="submit" {% if rc_guest %}disabled{% endif %}>{{ r.confirm }}</button>
+    </div>
+  </form>
+</div>
+<div class="rc-modal" id="import-party">
+  <form class="rc-dialog" method="post" action="{% url 'recon_party_import' %}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <button class="rc-x" type="button" data-close>{% icon 'x' %}</button>
+    <h3>{{ r.import_parties }}</h3>
+    <a href="{% url 'recon_party_template' %}">{{ r.excel_template }}</a>
+    <input type="file" name="file" accept=".xlsx" required>
+    <div class="rc-foot">
+      <button class="btn btn-outline" type="button" data-close>{{ r.cancel }}</button>
+      <button class="btn btn-primary" type="submit" {% if rc_guest %}disabled{% endif %}>{{ r.import_parties }}</button>
+    </div>
+  </form>
+</div>
+<div class="rc-modal" id="edit-party">
+  <div class="rc-dialog lg">
+    <button class="rc-x" type="button" data-close>{% icon 'x' %}</button>
+    <h3>{% icon 'pencil' %}{{ r.edit_title }}</h3>
+    <div id="edit-slot"></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/recon.js' %}?v=rc3"></script>{% endblock %}

@@ -1,0 +1,156 @@
+{% extends 'base_app.html' %}
+{% load static recon_extras %}
+{% block title %}{{ r.contracts_list }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'payments/_chrome.html' %}
+<a class="rc-back" href="{% url 'recon_parties' %}">{% icon 'chevron-left' %}{{ r.back_list }}</a>
+<h2 class="rc-h2">{% icon 'file-text' %}{{ r.contracts_list }}{% if cp %} · {{ cp.name }}{% endif %}</h2>
+<form class="rc-toolbar rc-contract-tools" method="get">
+  <span class="rc-search">{% icon 'search' %}<input type="search" name="q" value="{{ q }}" placeholder="{{ r.search_party }}"></span>
+  <details class="rc-datefilter"{% if get.from or get.to %} open{% endif %}>
+    <summary>{% icon 'calendar' %}<span>{{ r.date_filter }}</span>{% icon 'chevron-down' %}</summary>
+    <div class="rc-datepanel">
+      <input type="date" name="from" value="{{ get.from }}" data-contract-filter>
+      <input type="date" name="to" value="{{ get.to }}" data-contract-filter>
+    </div>
+  </details>
+  <select class="rc-status-select" name="status" aria-label="{{ r.status_filter }}" data-contract-filter>
+    <option value=""{% if not status %} selected{% endif %}>{{ r.status_filter }}</option>
+    <option value="all"{% if status == 'all' %} selected{% endif %}>{{ r.all }}</option>
+    <option value="active"{% if status == 'active' %} selected{% endif %}>{{ r.active }}</option>
+    <option value="inactive"{% if status == 'inactive' %} selected{% endif %}>{{ r.inactive }}</option>
+  </select>
+  {% if get.kind %}<input type="hidden" name="kind" value="{{ get.kind }}">{% endif %}
+  {% if get.currency %}<input type="hidden" name="currency" value="{{ get.currency }}">{% endif %}
+  {% if get.klass %}<input type="hidden" name="klass" value="{{ get.klass }}">{% endif %}
+  <button class="btn btn-outline btn-sm rc-blue" type="submit" name="filters" value="1">{% icon 'plus' %}{{ r.add_filter }}</button>
+  <button class="btn btn-primary btn-sm" type="button" data-open="add-contract">{% icon 'plus' %}{{ r.add_contract }}</button>
+  <a class="btn btn-outline btn-sm rc-green" href="?export=1&q={{ q|urlencode }}&status={{ status }}&from={{ get.from }}&to={{ get.to }}&kind={{ get.kind }}&currency={{ get.currency }}&klass={{ get.klass }}">{% icon 'file-spreadsheet' %}{{ r.excel_export }}</a>
+</form>
+<p class="rc-modern">{{ r.modern_order }}</p>
+{% if filters_open %}
+<form class="rc-filters" method="get">
+  <input type="hidden" name="q" value="{{ q }}">
+  <input type="hidden" name="from" value="{{ get.from }}">
+  <input type="hidden" name="to" value="{{ get.to }}">
+  <input type="hidden" name="status" value="{{ status }}">
+  <label>{{ r.contract_kind }} <select name="kind"><option value="">{{ r.all }}</option>{% for k in contract_kinds %}<option {% if get.kind == k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+  <label>{{ r.currency }} <select name="currency"><option value="">{{ r.all }}</option>{% for c in currencies %}<option {% if get.currency == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+  <label>{{ r.col_class }} <select name="klass"><option value="">{{ r.all }}</option>{% for k in 'ABCD' %}<option {% if get.klass == k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+  <button class="btn btn-primary btn-sm" type="submit">{{ r.search_btn }}</button>
+</form>
+{% endif %}
+<form method="post">
+  {% csrf_token %}
+  {% for heading, group in groups %}
+    {% if group or heading == 'active_contracts' or not party_active %}
+    <h3 class="rc-group">{% if heading == 'active_contracts' %}{{ r.active_contracts }}{% else %}{{ r.inactive_contracts }}{% endif %}</h3>
+    <div class="rc-scroll panel-card">
+      <table class="rc-table">
+        <thead><tr>
+          <th>{{ r.col_no }}</th><th>{{ r.col_party }}</th><th>{{ r.stir }}</th><th>{{ r.col_contract_no }}</th>
+          <th>{{ r.col_contract_date }}</th><th>{{ r.col_end }}</th><th>{{ r.col_status }}</th><th>{{ r.col_contract_sum }}</th>
+          <th>{{ r.currency }}</th><th>{{ r.col_contract_balance }}</th><th>{{ r.col_ehf_total }}</th><th>{{ r.col_paid_sum }}</th>
+          <th>{{ r.col_contract_dpd }}</th><th>{{ r.col_contract_class }}</th>
+        </tr></thead>
+        <tbody>
+          {% for row in group %}
+          <tr>
+            <td class="c"><button class="rc-chev" type="button" data-target="docs-{{ row.obj.pk }}">{% icon 'chevron-right' %}</button> {{ forloop.counter }}
+              <input type="hidden" name="contract_id" value="{{ row.obj.pk }}"></td>
+            <td>{{ row.obj.counterparty.name }}</td>
+            <td>{{ row.obj.counterparty.stir }}</td>
+            <td><input name="c{{ row.obj.pk }}_number" value="{{ row.obj.number }}" {% if rc_guest %}readonly{% endif %}></td>
+            <td><input type="date" name="c{{ row.obj.pk }}_date" value="{{ row.obj.date|iso }}" {% if rc_guest %}readonly{% endif %}></td>
+            <td><input type="date" name="c{{ row.obj.pk }}_end" value="{{ row.obj.end_date|iso }}" {% if rc_guest %}readonly{% endif %}></td>
+            <td>
+              <select name="c{{ row.obj.pk }}_status" {% if rc_guest %}disabled{% endif %}>
+                <option value="active" {% if row.active %}selected{% endif %}>{{ r.active }}</option>
+                <option value="inactive" {% if not row.active %}selected{% endif %}>{{ r.inactive }}</option>
+              </select>
+            </td>
+            <td><input name="c{{ row.obj.pk }}_amount" value="{{ row.obj.amount|plain }}" {% if rc_guest %}readonly{% endif %}></td>
+            <td><select name="c{{ row.obj.pk }}_currency" {% if rc_guest %}disabled{% endif %}>{% for c in currencies %}<option {% if row.obj.currency == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></td>
+            <td class="num">{{ row.balance|somf }}</td>
+            <td class="num">{{ row.invoice_sum|somf }}</td>
+            <td class="num">{{ row.paid|somf }}</td>
+            <td class="c">{{ row.dpd }} {{ r.days }}</td>
+            <td class="c"><span class="rc-pill klass {{ row.klass|klass_tone }}">{{ row.klass }}</span></td>
+          </tr>
+          <tr class="rc-sub {% if forloop.first and forloop.parentloop.first %}open{% endif %}" id="docs-{{ row.obj.pk }}">
+            <td colspan="14">
+              <div class="rc-rowhead"><strong>{{ r.settlement_docs }}</strong>
+                <button class="btn btn-outline btn-sm" type="button" data-invoice="{{ row.obj.pk }}">+ {{ r.add_invoice }}</button>
+              </div>
+              <table class="rc-table">
+                <thead><tr>
+                  <th>{{ r.col_no }}</th><th>{{ r.col_ehf_no }}</th><th>{{ r.col_ehf_date }}</th><th>{{ r.col_ehf_sum }}</th>
+                  <th>{{ r.col_due_date }}</th><th>{{ r.col_paid_amount }}</th><th>{{ r.col_balance }}</th><th>{{ r.col_dpd_days }}</th>
+                </tr></thead>
+                <tbody>
+                  {% for inv in row.invoices %}
+                  <tr>
+                    <td class="c">{{ forloop.counter }}<input type="hidden" name="invoice_id" value="{{ inv.obj.pk }}"></td>
+                    <td><input name="i{{ inv.obj.pk }}_number" value="{{ inv.obj.number }}" {% if rc_guest %}readonly{% endif %}></td>
+                    <td><input type="date" name="i{{ inv.obj.pk }}_date" value="{{ inv.obj.date|iso }}" {% if rc_guest %}readonly{% endif %}></td>
+                    <td><input name="i{{ inv.obj.pk }}_amount" value="{{ inv.amount|plain }}" {% if rc_guest %}readonly{% endif %}></td>
+                    <td><input type="date" name="i{{ inv.obj.pk }}_due" value="{{ inv.due|iso }}" {% if rc_guest %}readonly{% endif %}></td>
+                    <td><input name="i{{ inv.obj.pk }}_paid" value="{{ inv.paid|plain }}" {% if rc_guest %}readonly{% endif %}></td>
+                    <td class="num">{{ inv.balance|somf }}</td>
+                    <td class="c">{{ inv.dpd }}</td>
+                  </tr>
+                  {% empty %}
+                  <tr><td colspan="8" class="c">{{ r.no_rows }}</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+              {% if row.fx_missing %}<p class="rc-note">{{ r.fx_note }}</p>{% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="14" class="c">{{ r.no_rows }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  {% endfor %}
+  <div class="rc-savebar">
+    <p>{{ r.save_together }}</p>
+    <input type="hidden" name="new_invoice_contract" id="new-invoice-contract">
+    <input type="hidden" name="new_invoice_side" value="debitor">
+    <span id="new-invoice-fields" hidden>
+      <input name="new_invoice_number" placeholder="{{ r.col_ehf_no }}">
+      <input type="date" name="new_invoice_date">
+      <input name="new_invoice_amount" placeholder="{{ r.col_ehf_sum }}">
+      <input type="date" name="new_invoice_due">
+    </span>
+    <button class="btn btn-primary" type="submit" {% if rc_guest %}disabled{% endif %}>{{ r.save }}</button>
+  </div>
+</form>
+<div class="rc-modal" id="add-contract">
+  <form class="rc-dialog" method="post" action="{% url 'recon_contract_add' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <button class="rc-x" type="button" data-close>{% icon 'x' %}</button>
+    <h3>{{ r.add_contract }}</h3>
+    <label>{{ r.party_select }}
+      <select name="counterparty" required>
+        {% for p in parties %}<option value="{{ p.pk }}" {% if cp and cp.pk == p.pk %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>{{ r.col_contract_no }} <input name="number" required></label>
+    <label>{{ r.col_contract_date }} <input type="date" name="date"></label>
+    <label>{{ r.col_end }} <input type="date" name="end"></label>
+    <label>{{ r.contract_kind }} <select name="kind">{% for k in contract_kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
+    <label>{{ r.amount }} <input name="amount"></label>
+    <label>{{ r.currency }} <select name="currency">{% for c in currencies %}<option>{{ c }}</option>{% endfor %}</select></label>
+    <label>{{ r.rate }} <input name="rate" value="1"></label>
+    <div class="rc-foot">
+      <button class="btn btn-outline" type="button" data-close>{{ r.cancel }}</button>
+      <button class="btn btn-primary" type="submit" {% if rc_guest %}disabled{% endif %}>{{ r.confirm }}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/recon.js' %}?v=rc4"></script>{% endblock %}

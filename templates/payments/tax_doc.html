@@ -1,0 +1,24 @@
+{% extends 'base_app.html' %}
+{% load static recon_extras %}
+{% block title %}{{ r.tax_doc }} — {{ t.brand }}{% endblock %}
+{% block content %}
+{% include 'payments/_chrome.html' %}
+<a class="rc-back" href="{% url 'recon_tax_detail' doc.tax_type_id %}">{% icon 'chevron-left' %}{{ r.back_registry }}</a>
+<h2 class="rc-h2">{{ r.tax_doc }}</h2>
+<form class="panel-card rc-grid" method="post">
+  {% csrf_token %}
+  <label>{{ r.tax_kind }} <input value="{{ doc.tax_type.name }}" disabled></label>
+  <label>{{ r.tax_code }} <input value="{{ doc.tax_type.code }}" disabled></label>
+  <label>{{ r.col_doc_no }} <input name="number" value="{{ doc.number }}" {% if rc_guest %}disabled{% endif %}></label>
+  <label>{{ r.col_doc_date }} <input type="date" name="date" value="{{ doc.date|iso }}" {% if rc_guest %}disabled{% endif %}></label>
+  <label>{{ r.col_doc_kind }}
+    <select name="kind" {% if rc_guest %}disabled{% endif %}>{% for k in doc_kinds %}<option {% if doc.kind == k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select>
+  </label>
+  <label>{{ r.col_assessed }} <input name="assessed" value="{{ doc.assessed|plain }}" {% if rc_guest %}disabled{% endif %}></label>
+  <label>{{ r.col_paid }} <input name="paid" value="{{ doc.paid_before|plain }}" {% if rc_guest %}disabled{% endif %}></label>
+  {% if row %}<p>{{ r.col_balance }}: <b>{{ row.diff|somf }}</b></p>{% endif %}
+  <div class="rc-foot">
+    <button class="btn btn-primary" type="submit" {% if rc_guest %}disabled{% endif %}>{{ r.save }}</button>
+  </div>
+</form>
+{% endblock %}
